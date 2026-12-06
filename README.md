@@ -28,9 +28,15 @@ python -m cape.synthetic
 python -m cape.curve
 ```
 
+## Data preparation and configuration
+
+For clinical data, use the prepared training, validation, and test splits, or create them locally from authorized harmonized inputs with `python -m cape.prepare`. [Preparation commands](DATA.md)
+
+When adapting an experiment, update the dataset JSON in `configs/` so the class count and acquisition costs match your data. List costs in feature order. For clinical sweeps, set the cost weights (α) and embedding seeds in `configs/clinical_runs.csv`.
+
 ## Clinical experiments
 
-Contact the corresponding author for access to the ADNI, WOMAC, KLG, and ILIADD data. After preparing the inputs, run the command for your dataset. [Data preparation](DATA.md)
+Contact the corresponding author for access to the clinical data.
 
 ```bash
 python -m cape.clinical adni
@@ -53,7 +59,7 @@ configs/         Dataset settings, acquisition costs, and experiment seeds
 checkpoints/     Local model checkpoints
 figures/         Method overview from the poster and Figure 6 from the paper
 tests/           Tests for data preparation, training, and acquisition behavior
-DATA.md          Clinical input formats and preparation commands
+DATA.md          Local data preparation commands
 quickstart.sh    Short synthetic training and evaluation run
 requirements.txt Pinned Python dependencies
 ```
