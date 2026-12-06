@@ -41,9 +41,9 @@ python -m cape.clinical iliadd
 
 ## Results
 
-![Figure 6. Accuracy on Synthetic and AUROC on ADNI, WOMAC, KLG, and ILIADD versus average realized acquisition cost. The dotted lines show all-features performance.](figures/figure6.png)
+![Figure 6. Accuracy on Synthetic and AUROC on ADNI, WOMAC, KLG, and ILIADD versus average realized acquisition cost.](figures/figure6.png)
 
-Figure 6 from the paper’s appendix, Dinh et al. Redraw it with `python -m cape.figure`. [Figure and caption](https://arxiv.org/html/2507.12412v3#A2.F6) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+Figure 6 from the paper’s appendix, Dinh et al. [Figure and caption](https://arxiv.org/html/2507.12412v3#A2.F6) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
 ## Repository Structure
 
@@ -52,7 +52,6 @@ cape/            Data generation, training, acquisition policies, and plotting
 configs/         Dataset settings, acquisition costs, and experiment seeds
 checkpoints/     Local model checkpoints
 figures/         Method overview from the poster and Figure 6 from the paper
-results/         Published Figure 6 plotting inputs
 tests/           Tests for data preparation, training, and acquisition behavior
 DATA.md          Clinical input formats and preparation commands
 quickstart.sh    Short synthetic training and evaluation run
