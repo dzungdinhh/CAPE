@@ -75,7 +75,16 @@ def train_predictor(train, val, config, args):
     else:
         metric = tf.keras.metrics.AUC(name="auc", multi_label=True)
         monitor = "val_auc"
-    model.compile(optimizer="adam", loss="categorical_crossentropy", metrics=[metric])
+    # On CPU, submit multiple synthetic minibatches per call to the TensorFlow runtime.
+    cpu_synthetic = args.dataset == "synthetic" and not tf.config.list_physical_devices(
+        "GPU"
+    )
+    model.compile(
+        optimizer="adam",
+        loss="categorical_crossentropy",
+        metrics=[metric],
+        steps_per_execution=128 if cpu_synthetic else 1,
+    )
     model.fit(
         x,
         labels,
