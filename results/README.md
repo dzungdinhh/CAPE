@@ -28,21 +28,39 @@ On the same Intel Xeon Gold 6526Y CPU, we compared the original diagnostic runne
 
 ### Independent model training
 
-We independently refit all seven ADNI points, using a newly initialized predictor at seed 2, embeddings at seeds 1, 2 and 3 for every α, and cache seed 0. The predictor was shared across the 21 embeddings. We used all 642 training, 160 validation and 200 test sequences. Signed differences compare the refit three-seed mean with the archived three-seed mean. [Individual runs](clinical_refits.csv)
+We trained a fresh predictor at seed 2 for each dataset, selected checkpoints on validation, trained a separate embedding for each α and seed, and rebuilt each cache at seed 0. The table covers every displayed ADNI, WOMAC and KLG operating point on its full original test split. ADNI shares its predictor across 21 embeddings and averages the three original embedding seeds at each α. Each OAI task uses one embedding per α at the resolved config seed 2. All 15 settings were fixed before evaluation. The GPU fits used TensorFlow 2.15.1, Keras 2.15.0, NumPy 1.26.4 and scikit-learn 1.7.2 on NVIDIA L40S GPUs. [Per-run AUROC and cost](clinical_refits.csv)
 
 | Dataset | α | Runs | Archive AUROC → refit | Δ AUROC | Archive cost → refit | Δ cost |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| ADNI | 0.0007 | 3 | 0.75717 → 0.75693 | -0.00024 | 12.0125 → 11.9033 | -0.1092 |
-| ADNI | 0.001 | 3 | 0.75649 → 0.76313 | +0.00664 | 11.2375 → 11.1242 | -0.1133 |
-| ADNI | 0.003 | 3 | 0.75089 → 0.75735 | +0.00646 | 8.2558 → 8.5533 | +0.2975 |
-| ADNI | 0.006 | 3 | 0.75004 → 0.76240 | +0.01235 | 6.2833 → 6.6600 | +0.3767 |
-| ADNI | 0.01 | 3 | 0.75024 → 0.75916 | +0.00892 | 5.0183 → 5.0258 | +0.0075 |
-| ADNI | 0.05 | 3 | 0.74789 → 0.75351 | +0.00562 | 2.8208 → 3.0158 | +0.1950 |
 | ADNI | 0.07 | 3 | 0.74716 → 0.74858 | +0.00141 | 2.7808 → 2.8075 | +0.0267 |
+| ADNI | 0.05 | 3 | 0.74789 → 0.75351 | +0.00562 | 2.8208 → 3.0158 | +0.1950 |
+| ADNI | 0.01 | 3 | 0.75024 → 0.75916 | +0.00892 | 5.0183 → 5.0258 | +0.0075 |
+| ADNI | 0.006 | 3 | 0.75004 → 0.76240 | +0.01235 | 6.2833 → 6.6600 | +0.3767 |
+| ADNI | 0.003 | 3 | 0.75089 → 0.75735 | +0.00646 | 8.2558 → 8.5533 | +0.2975 |
+| ADNI | 0.001 | 3 | 0.75649 → 0.76313 | +0.00664 | 11.2375 → 11.1242 | -0.1133 |
+| ADNI | 0.0007 | 3 | 0.75717 → 0.75693 | -0.00024 | 12.0125 → 11.9033 | -0.1092 |
+| WOMAC | 0.009 | 1 | 0.62769 → 0.61789 | -0.00980 | 8.6728 → 9.2064 | +0.5336 |
+| WOMAC | 0.006 | 1 | 0.61748 → 0.62330 | +0.00582 | 10.3744 → 10.6531 | +0.2787 |
+| WOMAC | 0.005 | 1 | 0.62201 → 0.61144 | -0.01056 | 11.2155 → 11.8188 | +0.6034 |
+| WOMAC | 0.0025 | 1 | 0.62194 → 0.61946 | -0.00248 | 17.3950 → 18.4135 | +1.0185 |
+| KLG | 0.006 | 1 | 0.81534 → 0.82766 | +0.01232 | 9.1473 → 9.7605 | +0.6132 |
+| KLG | 0.005 | 1 | 0.81475 → 0.82768 | +0.01293 | 9.2312 → 10.0915 | +0.8603 |
+| KLG | 0.0025 | 1 | 0.82526 → 0.83383 | +0.00857 | 13.0578 → 13.8440 | +0.7862 |
+| KLG | 0.001 | 1 | 0.83492 → 0.84159 | +0.00668 | 33.7580 → 40.2456 | +6.4877 |
 
-At α = 0.003, rescoring the archived acquisitions with the freshly trained predictor gave mean AUROC 0.76162 at the same cost. Rescoring the new acquisitions with the archived predictor gave 0.75173. Both the fitted predictor and the changed acquisitions affect the comparison.
+To investigate differences, we held the acquired measurements fixed and scored them with both predictors. The entries below are AUROC on the same test targets. ADNI averages the three embedding seeds. Changing the predictor alone can move AUROC even when realized cost is fixed.
 
-The WOMAC predictor uses two 32-unit hidden layers with 0.5 dropout after each, class-balanced training, 232 training masks per valid visit and five validation masks. The archived checkpoint and training notebook both identify positive-class validation PR-AUC for model selection. The final test score on the plot is ROC AUC. The KLG checkpoint has two 32-unit hidden layers and no dropout. The surviving KLG predictor notebook saves a different model with dropout, so the exact training command for the plotted KLG predictor remains unresolved.
+| Dataset | α | Archived predictor, archived acquisitions | New predictor, archived acquisitions | Archived predictor, new acquisitions | New predictor, new acquisitions |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| ADNI | 0.003 | 0.75089 | 0.76162 | 0.75173 | 0.75735 |
+| WOMAC | 0.009 | 0.62769 | 0.62369 | 0.61910 | 0.61789 |
+| KLG | 0.006 | 0.81534 | 0.80562 | 0.81222 | 0.82766 |
+
+At the high-cost KLG point (α = 0.001), mean realized cost increased from 33.7580 in the archive to 40.2456 in the full refit. Rebuilding the cache with both archived models gave 34.4610. Holding the archived embedding fixed and substituting the fresh predictor gave 39.3426. Holding the archived predictor fixed and substituting the fresh embedding gave 36.4430. Each build used the same splits, seed 0, K = 5 and 5,000 candidates per region. In this comparison, changing the predictor used to score plans produced the larger cost shift.
+
+The WOMAC predictor uses two 32-unit hidden layers with 0.5 dropout after each, class-balanced training, 232 training masks per valid visit and five validation masks. The saved checkpoint and original training notebook identify positive-class validation PR-AUC as the selection metric. The exact training RNG state was unavailable. The final test score on the plot is ROC AUC.
+
+The archived KLG predictor has two 32-unit hidden layers and no dropout. The surviving KLG predictor notebook saves a different dropout checkpoint. The original training invocation and initialization for the plotted KLG predictor remain unresolved. ILIADD verification covers full-test archive replay, a full cache refit using archived weights, and short training checks. A full from-scratch ILIADD training comparison remains unverified.
 
 ### Cache refits with archived weights
 
@@ -61,6 +79,6 @@ Each row below uses the specified archived model pair, original prepared trainin
 
 The reconstructed figure matches the published PNG in every RGB pixel (10,195 × 1,956). All 25 displayed CAPE points matched means from identified per-run costs and metrics. Synthetic, WOMAC and KLG have one archived policy per point. ADNI averages embeddings 1, 2 and 3. ILIADD uses one or two completed runs as present in its plotting summary, including only seed 1 at α = 0.007. Initial masks on ILIADD vary by embedding seed and α. [Per-point membership](figure6_cape.csv) · [All panel inputs](figure6.csv)
 
-The historical selection used summary test metrics for K in the selection scripts and fixed overrides for particular datasets. The released configs fix K in advance (100, 50, 50, 5, 100 in panel order). The historical builder clipped cost windows and removed selected baseline costs by rank. On ILIADD it also removed CAPE AUROC below 0.75 and ACO AUROC below 0.70. Fresh refits use every configured α. No new run was selected on test performance.
+The historical selection used summary test metrics for K in the selection scripts and fixed overrides for particular datasets. The released configs fix K in advance (100, 50, 50, 5, 100 in panel order). The historical builder clipped cost windows and removed selected baseline costs by rank. On ILIADD it also removed CAPE AUROC below 0.75 and ACO AUROC below 0.70. The five-run synthetic sweep uses every configured α. The clinical curve command uses every displayed α for the selected task. No new run was selected on test performance.
 
 The archived error column reproduces the original drawing rule. DIME, RAS, ASAC, AS and DiFA use the supplied dispersion divided by √5. ACO retains its supplied dispersion. CAPE retains the supplied ADNI dispersion and the sample SD on ILIADD, with missing errors rendered as zero. The historical CSVs cannot substantiate a five-run standard error for every Figure 6 series. The black horizontal references are the archived all-features predictor metrics. [Figure 6](https://arxiv.org/html/2507.12412v3#A2.F6)
