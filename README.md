@@ -8,7 +8,7 @@ CAPE learns which measurements to acquire and when to acquire them. A masked pre
 
 At deployment, the nearest centroid supplies a plan. CAPE acquires the available features at the plan’s earliest selected visit, observes their values, embeds the updated trajectory, and replans. Skipped visits expire. An empty plan ends acquisition. The reported horizontal coordinate is the mean realized cost per sequence, including initial measurements.
 
-**What you can reproduce.** A public clone regenerates all five Figure 6 panels from the archived numerical inputs and exactly replays the seven synthetic policies. Retraining produces a new estimate of the curve. The release includes clinical training and evaluation code and configs for all four tasks. Running those experiments requires authorized prepared splits. The 56 archived clinical replays, four cache refits, and training checks are described in the [verification results](results/README.md).
+**What you can reproduce.** A public clone regenerates all five Figure 6 panels from the archived numerical inputs and exactly replays the seven synthetic policies. Retraining produces a new estimate of the curve. The release includes clinical training and evaluation code and configs for all four tasks. Running those experiments requires authorized prepared splits. The verification reports fresh training runs, four cache refits with archived weights, and 56 clinical full-test replays. [Verification results](results/README.md)
 
 ## Quickstart
 
@@ -78,27 +78,39 @@ python -m cape.policy synthetic --alpha 0.03 --seed 0 --embedding-seed 2 --predi
 
 To draw the verified five-run synthetic curve from the compact results, run `python -m cape.curve --plot results/synthetic_comparison.csv --output outputs/verified-curve`. Both error bars are standard errors across five fits.
 
-The predictor selects the checkpoint with the highest validation accuracy (synthetic) or validation AUC (clinical). The embedding selects the lowest validation contrastive loss. Cache construction then pools training and validation sequences, samples 5,000 random, sparse and structured plans per region, and retains the ten best after availability and expiration masking. Test target values enter metric computation. The historical OAI and ILIADD evaluators also use label availability to exclude visits after the last valid target. The source plotting pipeline’s historical selection rules are documented with the numerical results.
+The predictor selects by validation accuracy for Synthetic, positive-class precision–recall AUC for WOMAC, and validation ROC AUC for ADNI, KLG and ILIADD. The embedding selects the lowest validation contrastive loss. Cache construction then pools training and validation sequences, samples 5,000 random, sparse and structured plans per region, and retains the ten best after availability and expiration masking. Test target values enter metric computation. The historical OAI and ILIADD evaluators also use label availability to exclude visits after the last valid target. The source plotting pipeline’s historical selection rules are documented with the numerical results.
 
 ## Clinical experiments
 
 Use prepared, authorized train, validation and test splits. The loader accepts three NPZ files named `train_data.npz`, `val_data.npz` and `test_data.npz`. Arrays are sequence × visit × feature in the original file order. Place the files under `data/<dataset>/` or pass `--data` to all three stages. Keep clinical checkpoints, policy caches, per-person predictions and acquisition traces in private storage. The public `results/` CSVs contain experiment-level statistics. [Access, split sizes and field definitions](DATA.md)
 
-With the prepared splits in their default directories, run the following shell loop for the four tasks. ILIADD also requires the private initial-mask file described in DATA.md. Each triple is dataset, α, embedding seed. To run the full tradeoff grid, repeat the embedding and policy commands for each α in the corresponding JSON config. Train the predictor once per dataset.
+With the prepared inputs in the directories above, these commands refit the CAPE points displayed in each panel. The ILIADD command reads its authorized `initial_masks.json` from the same directory as the splits.
 
 ```bash
-for setting in "adni 0.003 2" "womac 0.009 2" "klg 0.006 2" "iliadd 0.01 1"; do
-  read -r task alpha model_seed <<< "$setting"
-  model_dir="outputs/models/$task"
-  cache_seed=0
-  if [ "$task" = iliadd ]; then cache_seed=$model_seed; fi
-  python -m cape.train predictor "$task" --seed 2 --output "$model_dir/predictor.h5" || break
-  python -m cape.train embedding "$task" --alpha "$alpha" --seed "$model_seed" --predictor "$model_dir/predictor.h5" --output "$model_dir/embedding_$alpha.h5" || break
-  python -m cape.policy "$task" --alpha "$alpha" --seed "$cache_seed" --embedding-seed "$model_seed" --predictor "$model_dir/predictor.h5" --embedding "$model_dir/embedding_$alpha.h5" || break
-done
+python -m cape.clinical adni
+python -m cape.clinical womac
+python -m cape.clinical klg
+python -m cape.clinical iliadd
 ```
 
-Each policy run writes `policy.npz` and `metrics.json`. To replay a policy, pass its path with `--cache` and the same weights and seeds. For a small training check, add `--epochs 1 --limit 128 --masks 8` to each training command. Full-split clinical deployment replays and cache refits, and the separate scope of the training checks, are recorded in the [verification results](results/README.md).
+For a single point, set `ADNI_SPLITS` or `KLG_SPLITS` to the authorized directory and run the corresponding command.
+
+```bash
+python -m cape.clinical adni --data "$ADNI_SPLITS" --alphas 0.003
+python -m cape.clinical klg --data "$KLG_SPLITS" --alphas 0.006
+```
+
+Each command trains one masked predictor at seed 2, fits a separate embedding for each α and seed, and builds each cache on the training and validation splits. The seed membership follows the historical plot. ADNI averages three embedding seeds (1, 2 and 3) at each α. WOMAC and KLG have one embedding per point. ILIADD uses the one or two seeds recorded for that α. The command writes each policy and held-out metrics to `outputs/clinical/<dataset>/`, with mean AUROC, realized cost and the standard errors in `curve.csv`. A single run has no estimable between-run standard error. Use `--output` for a private destination or `--predictor` to share a locally fitted predictor across invocations. [Per-point seed membership](results/figure6_cape.csv)
+
+For an Appendix C.3 setting outside the plotted window, use the same three stages individually. The following example fits KLG at α = 0.00075.
+
+```bash
+python -m cape.train predictor klg --seed 2 --output outputs/klg/predictor.h5
+python -m cape.train embedding klg --alpha 0.00075 --seed 2 --predictor outputs/klg/predictor.h5 --output outputs/klg/embedding_0.00075.h5
+python -m cape.policy klg --alpha 0.00075 --seed 0 --embedding-seed 2 --predictor outputs/klg/predictor.h5 --embedding outputs/klg/embedding_0.00075.h5
+```
+
+For a small training check, add `--epochs 1 --limit 128 --masks 8` to each training command. For deployment with an existing private policy, pass `--cache` and the corresponding predictor, embedding and seeds to `cape.policy`. [From-scratch and archive comparisons](results/README.md)
 
 ## Citation and license
 

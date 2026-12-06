@@ -26,7 +26,15 @@ On the same Intel Xeon Gold 6526Y CPU, we compared the original diagnostic runne
 
 ## Clinical reruns
 
-Each row below is a fresh partition/cache fit using the specified archived model pair, original prepared training and validation splits, 5,000 candidate plans per region and the entire test split. Archive values refer to that same model pair. Separately, both training entry points ran for one epoch on 128 authorized training and validation sequences per task. Full clinical predictor and embedding retraining was outside these checks.
+### Independent model training
+
+On the original 200 ADNI test sequences at α = 0.003, the released trainer produced mean AUROC 0.757347 and mean realized cost 8.55333. Figure 6 reports 0.750888 and 8.25583. This comparison uses a newly initialized shared predictor at seed 2, three separately trained embeddings at seeds 1, 2 and 3, and three newly fitted policies at cache seed 0. We used all 642 training and 160 validation sequences and the original α and K.
+
+The WOMAC predictor uses two 32-unit hidden layers with 0.5 dropout after each, class-balanced training, 232 training masks per valid visit and five validation masks. The archived checkpoint and training notebook both identify positive-class validation PR-AUC for model selection. The final test score on the plot is ROC AUC. The KLG checkpoint has two 32-unit hidden layers and no dropout. The surviving KLG predictor notebook saves a different model with dropout, so the exact training command for the plotted KLG predictor remains unresolved.
+
+### Cache refits with archived weights
+
+Each row below uses the specified archived model pair, original prepared training and validation splits, 5,000 candidate plans per region and the entire test split. Archive values refer to that same model pair. Both training entry points were also exercised on 128 authorized training and validation sequences per task for one epoch.
 
 | Dataset | α | Embedding / cache seed¹ | Archive AUROC → refit | Archive cost → refit |
 | --- | ---: | ---: | ---: | ---: |

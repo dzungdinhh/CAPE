@@ -30,13 +30,11 @@ def add_time_pointer(X, y, num_ts):
     return x_ts, y_ts
 
 
-def create_mlp(input_dim, hidden_dim, num_classes):
-    model = models.Sequential(
-        [
-            layers.Input(shape=(input_dim,)),
-            layers.Dense(hidden_dim, activation="relu"),
-            layers.Dense(hidden_dim, activation="relu"),
-            layers.Dense(num_classes, activation="softmax"),
-        ]
-    )
-    return model
+def create_mlp(input_dim, hidden_dim, num_classes, dropout_rate=0.0):
+    network = [layers.Input(shape=(input_dim,))]
+    for _ in range(2):
+        network.append(layers.Dense(hidden_dim, activation="relu"))
+        if dropout_rate:
+            network.append(layers.Dropout(dropout_rate))
+    network.append(layers.Dense(num_classes, activation="softmax"))
+    return models.Sequential(network)

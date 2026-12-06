@@ -23,16 +23,18 @@ from .profiles import (
 )
 
 
-def masked_examples(x, labels, repeats):
+def masked_examples(x, labels, repeats, observed_only=False, mask_time_pointer=False):
     x, labels = add_time_pointer(x, labels, x.shape[1])
-    width = x.shape[1] - 1
+    width = x.shape[1] if mask_time_pointer else x.shape[1] - 1
     # Build in blocks to bound the temporary mask allocation.
     blocks, targets = [], []
     for _ in range(repeats):
         mask = sample_random_subset_masks(len(x), width, width)
+        if observed_only:
+            mask *= x[:, :width] != 0
         keep = mask.any(axis=1)
         block = x[keep].astype(np.float32)
-        block[:, :-1] *= mask[keep]
+        block[:, :width] *= mask[keep]
         blocks.append(block)
         targets.append(labels[keep])
     return np.concatenate(blocks), np.concatenate(targets)
@@ -40,19 +42,45 @@ def masked_examples(x, labels, repeats):
 
 def train_predictor(train, val, config, args):
     repeats = args.masks or config["masksper_train"]
-    x, labels = masked_examples(*train, repeats)
-    valid = masked_examples(*val, config["masksper_val"])
-    model = create_mlp(x.shape[1], config["hidden_dim"], labels.shape[-1])
+    womac = args.dataset == "womac"
+    x, labels = masked_examples(*train, repeats, observed_only=womac)
+    # The WOMAC validation notebook also samples the time-pointer column.
+    valid = masked_examples(
+        *val, config["masksper_val"], observed_only=womac, mask_time_pointer=womac
+    )
+    model = create_mlp(
+        x.shape[1],
+        config["hidden_dim"],
+        labels.shape[-1],
+        config.get("predictor_dropout", 0.0),
+    )
+    class_weight = None
     if args.dataset == "synthetic":
         metric, monitor = "accuracy", "val_accuracy"
+    elif womac:
+        # Compute balanced weights from valid visits before mask augmentation.
+        counts = train[1].sum(axis=(0, 1))
+        class_weight = {
+            i: float(counts.sum() / (np.count_nonzero(counts) * n)) if n else 0.0
+            for i, n in enumerate(counts)
+        }
+        metric = tf.keras.metrics.AUC(
+            name="positive_pr_auc",
+            curve="PR",
+            multi_label=True,
+            num_labels=2,
+            label_weights=[0.0, 1.0],
+        )
+        monitor = "val_positive_pr_auc"
     else:
-        metric = tf.keras.metrics.AUC(name="auc", multi_label=args.dataset != "womac")
+        metric = tf.keras.metrics.AUC(name="auc", multi_label=True)
         monitor = "val_auc"
     model.compile(optimizer="adam", loss="categorical_crossentropy", metrics=[metric])
     model.fit(
         x,
         labels,
         validation_data=valid,
+        class_weight=class_weight,
         epochs=args.epochs or config.get("predictor_epochs", config["epochs"]),
         batch_size=config.get("predictor_batch_size", config["batch_size"]),
         verbose=2,
