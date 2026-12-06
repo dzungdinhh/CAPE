@@ -28,7 +28,19 @@ On the same Intel Xeon Gold 6526Y CPU, we compared the original diagnostic runne
 
 ### Independent model training
 
-On the original 200 ADNI test sequences at α = 0.003, the released trainer produced mean AUROC 0.757347 and mean realized cost 8.55333. Figure 6 reports 0.750888 and 8.25583. This comparison uses a newly initialized shared predictor at seed 2, three separately trained embeddings at seeds 1, 2 and 3, and three newly fitted policies at cache seed 0. We used all 642 training and 160 validation sequences and the original α and K.
+We independently refit all seven ADNI points, using a newly initialized predictor at seed 2, embeddings at seeds 1, 2 and 3 for every α, and cache seed 0. The predictor was shared across the 21 embeddings. We used all 642 training, 160 validation and 200 test sequences. Signed differences compare the refit three-seed mean with the archived three-seed mean. [Individual runs](clinical_refits.csv)
+
+| Dataset | α | Runs | Archive AUROC → refit | Δ AUROC | Archive cost → refit | Δ cost |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| ADNI | 0.0007 | 3 | 0.75717 → 0.75693 | -0.00024 | 12.0125 → 11.9033 | -0.1092 |
+| ADNI | 0.001 | 3 | 0.75649 → 0.76313 | +0.00664 | 11.2375 → 11.1242 | -0.1133 |
+| ADNI | 0.003 | 3 | 0.75089 → 0.75735 | +0.00646 | 8.2558 → 8.5533 | +0.2975 |
+| ADNI | 0.006 | 3 | 0.75004 → 0.76240 | +0.01235 | 6.2833 → 6.6600 | +0.3767 |
+| ADNI | 0.01 | 3 | 0.75024 → 0.75916 | +0.00892 | 5.0183 → 5.0258 | +0.0075 |
+| ADNI | 0.05 | 3 | 0.74789 → 0.75351 | +0.00562 | 2.8208 → 3.0158 | +0.1950 |
+| ADNI | 0.07 | 3 | 0.74716 → 0.74858 | +0.00141 | 2.7808 → 2.8075 | +0.0267 |
+
+At α = 0.003, rescoring the archived acquisitions with the freshly trained predictor gave mean AUROC 0.76162 at the same cost. Rescoring the new acquisitions with the archived predictor gave 0.75173. Both the fitted predictor and the changed acquisitions affect the comparison.
 
 The WOMAC predictor uses two 32-unit hidden layers with 0.5 dropout after each, class-balanced training, 232 training masks per valid visit and five validation masks. The archived checkpoint and training notebook both identify positive-class validation PR-AUC for model selection. The final test score on the plot is ROC AUC. The KLG checkpoint has two 32-unit hidden layers and no dropout. The surviving KLG predictor notebook saves a different model with dropout, so the exact training command for the plotted KLG predictor remains unresolved.
 

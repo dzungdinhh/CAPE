@@ -8,7 +8,7 @@ CAPE learns which measurements to acquire and when to acquire them. A masked pre
 
 At deployment, the nearest centroid supplies a plan. CAPE acquires the available features at the plan’s earliest selected visit, observes their values, embeds the updated trajectory, and replans. Skipped visits expire. An empty plan ends acquisition. The reported horizontal coordinate is the mean realized cost per sequence, including initial measurements.
 
-**What you can reproduce.** A public clone regenerates all five Figure 6 panels from the archived numerical inputs and exactly replays the seven synthetic policies. Retraining produces a new estimate of the curve. The release includes clinical training and evaluation code and configs for all four tasks. Running those experiments requires authorized prepared splits. The verification reports fresh training runs, four cache refits with archived weights, and 56 clinical full-test replays. [Verification results](results/README.md)
+**What you can reproduce.** A public clone regenerates all five Figure 6 panels from the archived numerical inputs and exactly replays the seven synthetic policies. Retraining produces a new estimate of the curve. The release includes clinical training and evaluation code and configs for all four tasks. Running those experiments requires authorized prepared splits. All seven ADNI points were independently refit across the three original embedding seeds. We also verified four cache refits with archived weights and 56 clinical full-test replays. [Verification results](results/README.md)
 
 ## Quickstart
 
