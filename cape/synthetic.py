@@ -1,4 +1,4 @@
-"""Generate the digit/countdown experiment in the original sequence order."""
+"""Generate the digit and countdown sequences from Section 4.1."""
 
 import argparse
 import json
@@ -11,13 +11,16 @@ def running_labels(digits, counter):
     return np.cumsum(np.where(counter == 0, digits, 0), axis=-1)
 
 
-def generate(output, mode="archive", seed=42):
+def generate(output, mode="paper", seed=42):
+    if mode not in ("paper", "archive"):
+        raise ValueError(f"Unknown generator mode: {mode}")
+    min_start = 0 if mode == "paper" else 1
     rng = np.random.RandomState(seed)
     x = np.empty((8000, 10, 2), dtype=np.int64)
     for sequence in x:
         position = 0
         while position < len(sequence):
-            start = rng.randint(1 if mode == "archive" else 0, 3)
+            start = rng.randint(min_start, 3)
             countdown = np.arange(start, -1, -1)
             digits = rng.randint(0, 3, size=start + 1)
             count = min(len(sequence) - position, len(countdown))
@@ -43,19 +46,22 @@ def generate(output, mode="archive", seed=42):
         ("val", slice(5600, 6800)),
         ("test", slice(6800, 8000)),
     ):
-        np.savez_compressed(output / f"{name}.npz", x=scaled[rows], y=labels[rows])
+        arrays = dict(x=scaled[rows], y=labels[rows])
+        if mode == "paper":
+            arrays["x_raw"] = x[rows].astype(np.uint8)
+        np.savez_compressed(output / f"{name}.npz", **arrays)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--mode", choices=("archive", "paper"), default="archive")
+    parser.add_argument("--mode", choices=("paper", "archive"), default="paper")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     generate(
         args.output
         or Path("data")
-        / ("synthetic" if args.mode == "archive" else "synthetic-paper"),
+        / ("synthetic" if args.mode == "paper" else "synthetic-archive"),
         args.mode,
         args.seed,
     )

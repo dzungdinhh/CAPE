@@ -120,7 +120,11 @@ def training_pairs(x, labels, predictor, config, alpha):
 def train_embedding(train, val, config, args):
     predictor = load_keras_compat_model(args.predictor)
     model = create_siamese_model(
-        flatten(train[0]).shape[1], config["embedding_dim"], config["embedding_dim"]
+        flatten(train[0]).shape[1],
+        config["embedding_dim"],
+        config["embedding_dim"],
+        hidden_layers=config.get("embedding_hidden_layers", 3),
+        activation=config.get("embedding_activation", "leaky_relu"),
     )
     optimizer = tf.keras.optimizers.Adam()
     batch_size = config["batch_size"]

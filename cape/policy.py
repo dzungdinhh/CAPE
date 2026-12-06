@@ -20,17 +20,13 @@ def settings(dataset, alpha, embedding_seed, initial_masks=None):
     config = json.loads((ROOT / "configs" / f"{dataset}.json").read_text())
     config["acquisition_cost"] = alpha
     if dataset == "iliadd":
-        if initial_masks is None or not initial_masks.is_file():
-            raise ValueError(
-                "ILIADD requires the authorized initial_masks.json (see DATA.md)"
-            )
-        masks = json.loads(initial_masks.read_text())
-        key = f"{embedding_seed}/{alpha:g}"
-        if key not in masks:
-            raise ValueError(
-                f"Missing archived ILIADD initial mask for seed/alpha {key}"
-            )
-        bits = masks[key]
+        # The original policy starts empty when no study-specific mask is supplied.
+        bits = "0" * len(config["mod_cost"])
+        if initial_masks is not None:
+            if not initial_masks.is_file():
+                raise ValueError(f"Initial mask file does not exist: {initial_masks}")
+            masks = json.loads(initial_masks.read_text())
+            bits = masks.get(f"{embedding_seed}/{alpha:g}", bits)
         if len(bits) != len(config["mod_cost"]) or any(
             b not in ("0", "1") for b in bits
         ):
@@ -178,11 +174,12 @@ def main():
     parser.add_argument("--output", type=Path, default=Path("outputs"))
     args = parser.parse_args()
     data = args.data or Path("data") / args.dataset
+    local_masks = data / "initial_masks.json"
     config = settings(
         args.dataset,
         args.alpha,
         args.embedding_seed,
-        args.initial_masks or data / "initial_masks.json",
+        args.initial_masks or (local_masks if local_masks.is_file() else None),
     )
     base = Path("checkpoints") / args.dataset
     predictor = args.predictor or base / "predictor.h5"

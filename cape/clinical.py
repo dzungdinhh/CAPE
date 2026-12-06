@@ -1,4 +1,4 @@
-"""Refit the displayed clinical CAPE operating points on authorized prepared splits."""
+"""Run five CAPE fits per clinical operating point on authorized prepared splits."""
 
 import argparse
 import csv
@@ -7,6 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 from statistics import mean, stdev
+
+from .curve import validate_run_seeds
 
 
 def run_module(module, *args):
@@ -50,18 +52,23 @@ def main():
         row["alpha"]: [int(seed) for seed in row["embedding_seeds"].split()]
         for row in rows
     }
+    for seeds in points.values():
+        validate_run_seeds(seeds)
     mask_args = []
     if task == "iliadd":
         from .policy import settings
 
-        mask_path = args.initial_masks or data / "initial_masks.json"
+        mask_path = args.initial_masks
+        if mask_path is None and (data / "initial_masks.json").is_file():
+            mask_path = data / "initial_masks.json"
         try:
             for alpha, seeds in points.items():
                 for seed in seeds:
                     settings(task, float(alpha), seed, mask_path)
         except ValueError as error:
             parser.error(str(error))
-        mask_args = ["--initial-masks", mask_path]
+        if mask_path is not None:
+            mask_args = ["--initial-masks", mask_path]
 
     predictor = args.predictor or output / "predictor.h5"
     if args.predictor is None:
@@ -83,7 +90,6 @@ def main():
     for alpha, seeds in points.items():
         scores, costs = [], []
         for seed in seeds:
-            cache_seed = seed if task == "iliadd" else 0
             embedding = output / "embeddings" / f"seed_{seed}" / f"{alpha}.h5"
             inputs = [task, "--data", data, "--alpha", alpha, "--predictor", predictor]
             run_module(
@@ -101,7 +107,7 @@ def main():
                 "--embedding",
                 embedding,
                 "--seed",
-                cache_seed,
+                seed,
                 "--embedding-seed",
                 seed,
                 "--output",
@@ -109,11 +115,7 @@ def main():
                 *mask_args,
             )
             directory = (
-                output
-                / task
-                / f"embedding_{seed}"
-                / f"seed_{cache_seed}"
-                / str(float(alpha))
+                output / task / f"embedding_{seed}" / f"seed_{seed}" / str(float(alpha))
             )
             metrics = json.loads((directory / "metrics.json").read_text())
             scores.append(metrics["auroc"])
@@ -124,9 +126,9 @@ def main():
                 alpha,
                 n,
                 mean(scores),
-                stdev(scores) / n**0.5 if n > 1 else None,
+                stdev(scores) / n**0.5,
                 mean(costs),
-                stdev(costs) / n**0.5 if n > 1 else None,
+                stdev(costs) / n**0.5,
             )
         )
     with (output / "curve.csv").open("w", newline="") as handle:

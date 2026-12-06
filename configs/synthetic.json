@@ -9,7 +9,7 @@
     0.02,
     0.03
   ],
-  "classes": 10,
+  "classes": 21,
   "nearest_members": 0,
   "mod_cost": [
     1,
@@ -21,6 +21,8 @@
   ],
   "hidden_dim": 10,
   "embedding_dim": 32,
+  "embedding_hidden_layers": 4,
+  "embedding_activation": "relu",
   "epochs": 100,
   "batch_size": 128,
   "masksper_train": 128,

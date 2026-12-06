@@ -15,9 +15,10 @@ class ClinicalCurve(unittest.TestCase):
     def test_iliadd_run_membership_and_aggregation(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            # Dummy masks for the three requested seed/alpha pairs.
+            seeds = range(5)
+            pairs = [(alpha, seed) for alpha in ("0.007", "0.01") for seed in seeds]
             (root / "initial_masks.json").write_text(
-                json.dumps(dict.fromkeys(["1/0.007", "1/0.01", "2/0.01"], "0" * 34))
+                json.dumps({f"{seed}/{alpha}": "0" * 34 for alpha, seed in pairs})
             )
             fits, policies = [], []
 
@@ -57,14 +58,46 @@ class ClinicalCurve(unittest.TestCase):
                 patch.object(clinical, "run_module", side_effect=run),
             ):
                 clinical.main()
-            self.assertEqual(fits, ["predictor", "embedding", "embedding", "embedding"])
-            self.assertCountEqual(policies, [("0.007", 1), ("0.01", 1), ("0.01", 2)])
+            self.assertEqual(fits, ["predictor"] + ["embedding"] * len(pairs))
+            self.assertCountEqual(policies, pairs)
             with (root / "curve.csv").open() as handle:
                 rows = {row["alpha"]: row for row in csv.DictReader(handle)}
-            self.assertEqual(rows["0.007"]["cost_se"], "")
-            self.assertEqual(float(rows["0.01"]["auroc"]), 0.375)
-            self.assertAlmostEqual(float(rows["0.01"]["auroc_se"]), 0.125)
-            self.assertEqual(float(rows["0.01"]["mean_cost"]), 1.5)
+            for row in rows.values():
+                self.assertEqual(int(row["runs"]), 5)
+                self.assertEqual(float(row["auroc"]), 0.5)
+                self.assertAlmostEqual(
+                    float(row["auroc_se"]), np.std(seeds, ddof=1) / np.sqrt(5) / 4
+                )
+                self.assertEqual(float(row["mean_cost"]), 2.0)
+                self.assertAlmostEqual(
+                    float(row["cost_se"]), np.std(seeds, ddof=1) / np.sqrt(5)
+                )
+
+    def test_every_clinical_point_has_five_seeds(self):
+        path = (
+            Path(clinical.__file__).resolve().parents[1] / "configs/clinical_runs.csv"
+        )
+        with path.open() as handle:
+            for row in csv.DictReader(handle):
+                with self.subTest(dataset=row["dataset"], alpha=row["alpha"]):
+                    self.assertEqual(
+                        list(map(int, row["embedding_seeds"].split())), list(range(5))
+                    )
+
+    def test_iliadd_optional_initial_masks(self):
+        from cape.policy import settings
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "initial_masks.json"
+            count = len(settings("iliadd", 0.01, 0)["mod_cost"])
+            mask = "1" + "0" * (count - 1)
+            path.write_text(json.dumps({"0/0.01": mask}))
+            self.assertEqual(
+                settings("iliadd", 0.01, 0, path)["first_mod"], list(map(int, mask))
+            )
+            self.assertEqual(
+                settings("iliadd", 0.01, 4, path)["first_mod"], [0] * count
+            )
 
 
 class PreparedInputs(unittest.TestCase):

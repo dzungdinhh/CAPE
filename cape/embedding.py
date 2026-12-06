@@ -8,15 +8,18 @@ def create_base_embedding_model(
     input_shape=(None,),
     hidden_dim=64,
     embedding_dim=64,
+    hidden_layers=3,
+    activation="leaky_relu",
 ):
     inputs = keras.Input(shape=input_shape)
 
-    x = layers.Dense(hidden_dim)(inputs)
-    x = layers.LeakyReLU(alpha=0.1)(x)
-    x = layers.Dense(hidden_dim)(x)
-    x = layers.LeakyReLU(alpha=0.1)(x)
-    x = layers.Dense(hidden_dim)(x)
-    x = layers.LeakyReLU(alpha=0.1)(x)
+    x = inputs
+    for _ in range(hidden_layers):
+        if activation == "leaky_relu":
+            x = layers.Dense(hidden_dim)(x)
+            x = layers.LeakyReLU(alpha=0.1)(x)
+        else:
+            x = layers.Dense(hidden_dim, activation=activation)(x)
 
     embedding = layers.Dense(embedding_dim, activation=None)(x)
 
@@ -26,11 +29,20 @@ def create_base_embedding_model(
     return base_model
 
 
-def create_siamese_model(num_features, hidden_dim=64, embedding_dim=64):
+def create_siamese_model(
+    num_features,
+    hidden_dim=64,
+    embedding_dim=64,
+    *,
+    hidden_layers=3,
+    activation="leaky_relu",
+):
     base_model = create_base_embedding_model(
         input_shape=(num_features,),
         hidden_dim=hidden_dim,
         embedding_dim=embedding_dim,
+        hidden_layers=hidden_layers,
+        activation=activation,
     )
 
     input_a = keras.Input(shape=(num_features,), name="input_a")

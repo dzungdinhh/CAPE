@@ -1,10 +1,13 @@
+import csv
 import hashlib
+import json
 import tempfile
 import unittest
 from pathlib import Path
 
 import numpy as np
 
+from cape.curve import write_summary
 from cape.synthetic import generate, running_labels
 
 
@@ -23,7 +26,7 @@ class SyntheticData(unittest.TestCase):
             "test": "b2d669f27dab77325917d210c12b315a2bc51f6596aee00422cd4acea4d3fa61",
         }
         with tempfile.TemporaryDirectory() as directory:
-            generate(Path(directory))
+            generate(Path(directory), mode="archive")
             for split, expected in hashes.items():
                 with (
                     self.subTest(split=split),
@@ -33,10 +36,93 @@ class SyntheticData(unittest.TestCase):
                     hash_value.update(data["y"].astype("<i8").tobytes())
                     self.assertEqual(hash_value.hexdigest(), expected)
 
-    def test_paper_mode_includes_consecutive_zeros(self):
+    def test_default_splits_follow_section_4_1(self):
+        config_path = Path(__file__).resolve().parents[1] / "configs/synthetic.json"
+        config = json.loads(config_path.read_text())
         with tempfile.TemporaryDirectory() as directory:
-            generate(Path(directory), mode="paper")
-            with np.load(Path(directory) / "train.npz") as data:
-                counter = data["x"][:, :, 1]
-                zero = counter == counter.min()
-                self.assertTrue(np.any(zero[:, :-1] & zero[:, 1:]))
+            root = Path(directory)
+            generate(root)
+            meta = json.loads((root / "generator.json").read_text())
+            self.assertEqual(meta, {"mode": "paper", "seed": 42, "classes": 21})
+            self.assertEqual(config["classes"], 21)
+            for split, count in (("train", 5600), ("val", 1200), ("test", 1200)):
+                with self.subTest(split=split), np.load(root / f"{split}.npz") as data:
+                    raw = data["x_raw"]
+                    self.assertEqual(raw.shape, (count, 10, 2))
+                    digits, counter = raw[:, :, 0], raw[:, :, 1]
+                    # A countdown starts at visit zero and immediately after each zero.
+                    starts = np.column_stack(
+                        (np.ones(count, dtype=bool), counter[:, :-1] == 0)
+                    )
+                    for draws in (digits.ravel(), counter[starts]):
+                        proportions = np.bincount(draws, minlength=3) / draws.size
+                        np.testing.assert_allclose(proportions, [1 / 3] * 3, atol=0.025)
+                    continuing = counter[:, :-1] > 0
+                    np.testing.assert_array_equal(
+                        counter[:, 1:][continuing], counter[:, :-1][continuing] - 1
+                    )
+                    np.testing.assert_array_equal(
+                        data["y"], np.cumsum(digits * (counter == 0), axis=1)
+                    )
+                    if split == "train":
+                        mean, std = raw.mean(), raw.std()
+                    np.testing.assert_allclose(data["x"], (raw - mean) / std)
+
+    def test_synthetic_networks_and_operating_points(self):
+        from tensorflow.keras.layers import Dense
+        from cape.embedding import create_siamese_model
+        from cape.predictor import create_mlp
+
+        config = json.loads(
+            (Path(__file__).resolve().parents[1] / "configs/synthetic.json").read_text()
+        )
+        self.assertEqual(config["first_mod"], [1, 1])
+        self.assertEqual(config["mod_cost"], [1, 1])
+        self.assertEqual(
+            config["alphas"], [0.0009, 0.002, 0.006, 0.008, 0.01, 0.02, 0.03]
+        )
+        predictor = create_mlp(21, config["hidden_dim"], config["classes"])
+        tower = create_siamese_model(
+            20,
+            config["embedding_dim"],
+            config["embedding_dim"],
+            hidden_layers=config["embedding_hidden_layers"],
+            activation=config["embedding_activation"],
+        ).get_layer("BaseEmbeddingModel")
+
+        def dense_layers(model):
+            return [
+                (layer.units, layer.activation.__name__)
+                for layer in model.layers
+                if isinstance(layer, Dense)
+            ]
+
+        self.assertEqual(
+            dense_layers(predictor), [(10, "relu"), (10, "relu"), (21, "softmax")]
+        )
+        self.assertEqual(dense_layers(tower), [(32, "relu")] * 4 + [(32, "linear")])
+
+
+class SyntheticCurve(unittest.TestCase):
+    def test_five_distinct_seeds_per_alpha(self):
+        rows = [
+            dict(partition_seed=seed, avg_cost=seed, accuracy=seed / 4, alpha=alpha)
+            for alpha in (0.006, 0.03)
+            for seed in range(5)
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "curve.csv"
+            for incomplete in (rows[:-1], rows[:-1] + [rows[-2]]):
+                with self.assertRaisesRegex(ValueError, "five distinct"):
+                    write_summary(incomplete, path)
+                self.assertFalse(path.exists())
+            write_summary(rows, path)
+            with path.open() as handle:
+                summary = list(csv.DictReader(handle))
+            self.assertEqual(len(summary), 2)
+            for row in summary:
+                self.assertEqual(int(row["runs"]), 5)
+                self.assertEqual(float(row["accuracy"]), 0.5)
+                self.assertEqual(float(row["mean_cost"]), 2)
+                self.assertAlmostEqual(float(row["accuracy_se"]), np.sqrt(0.5) / 4)
+                self.assertAlmostEqual(float(row["cost_se"]), np.sqrt(0.5))

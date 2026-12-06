@@ -8,7 +8,7 @@ CAPE learns which measurements to acquire and when. It groups partially observed
 
 ## Quickstart
 
-With Python 3.10, install the dependencies and run a short synthetic experiment.
+With Python 3.10, install the dependencies and run the five-seed synthetic smoke test.
 
 ```bash
 git clone --branch release/neurips-2026 https://github.com/dzungdinhh/CAPE.git
@@ -21,12 +21,14 @@ bash quickstart.sh
 
 ## Synthetic data and training
 
-Generate 8,000 digit-and-countdown sequences, then train the masked predictor and run the five-seed acquisition-cost sweep.
+Generate 8,000 length-10 sequences with digits and countdown starts sampled uniformly from {0, 1, 2}. The label accumulates digits at counter zeros. The split is 70% training, 15% validation, and 15% test. Each split contains the raw integer features (`x_raw`), training-standardized inputs (`x`), and labels (`y`).
 
 ```bash
 python -m cape.synthetic
 python -m cape.curve
 ```
+
+The sweep fits a shared masked predictor and a separate embedding and plan cache for each α and run seed (0–4). It reports mean accuracy and realized acquisition cost with standard errors across the five seeds.
 
 ## Data preparation and configuration
 
@@ -36,7 +38,7 @@ When adapting an experiment, update the dataset JSON in `configs/` so the class 
 
 ## Clinical experiments
 
-Contact the corresponding author for access to the clinical data.
+Contact the corresponding author for access to the clinical data. Each command runs five seeds per α and reports mean AUROC and realized acquisition cost with their standard errors.
 
 ```bash
 python -m cape.clinical adni
