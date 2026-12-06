@@ -82,14 +82,14 @@ The predictor selects by validation accuracy for Synthetic, positive-class preci
 
 ## Clinical experiments
 
-Use prepared, authorized train, validation and test splits. The loader accepts three NPZ files named `train_data.npz`, `val_data.npz` and `test_data.npz`. Arrays are sequence × visit × feature in the original file order. Place the files under `data/<dataset>/` or pass `--data` to all three stages. Keep clinical checkpoints, policy caches, per-person predictions and acquisition traces in private storage. The public `results/` CSVs contain experiment-level statistics. [Access, split sizes and field definitions](DATA.md)
+Use prepared, authorized train, validation and test splits. If you have the harmonized ADNI file, combined OAI file or ILIADD v3 windows, `python -m cape.prepare` rebuilds the split files locally. The loader accepts three NPZ files named `train_data.npz`, `val_data.npz` and `test_data.npz`. Arrays are sequence × visit × feature in the original file order. Place the files under `data/<dataset>/` or pass `--data` to all three stages. Keep clinical checkpoints, policy caches, per-person predictions and acquisition traces in private storage. The public `results/` CSVs contain experiment-level statistics. [Access, split sizes and field definitions](DATA.md)
 
-With the prepared inputs in the directories above, these commands refit the CAPE points displayed in each panel. The ILIADD command reads its authorized `initial_masks.json` from the same directory as the splits.
+With the files from the preparation commands in DATA.md, these commands refit the CAPE points displayed in each panel. The ILIADD command reads its authorized `initial_masks.json` from the same directory as the splits.
 
 ```bash
 python -m cape.clinical adni
-python -m cape.clinical womac
-python -m cape.clinical klg
+python -m cape.clinical womac --data data/oai
+python -m cape.clinical klg --data data/oai
 python -m cape.clinical iliadd
 ```
 
@@ -105,9 +105,9 @@ Each command trains one masked predictor at seed 2, fits a separate embedding fo
 For an Appendix C.3 setting outside the plotted window, use the same three stages individually. The following example fits KLG at α = 0.00075.
 
 ```bash
-python -m cape.train predictor klg --seed 2 --output outputs/klg/predictor.h5
-python -m cape.train embedding klg --alpha 0.00075 --seed 2 --predictor outputs/klg/predictor.h5 --output outputs/klg/embedding_0.00075.h5
-python -m cape.policy klg --alpha 0.00075 --seed 0 --embedding-seed 2 --predictor outputs/klg/predictor.h5 --embedding outputs/klg/embedding_0.00075.h5
+python -m cape.train predictor klg --data data/oai --seed 2 --output outputs/klg/predictor.h5
+python -m cape.train embedding klg --data data/oai --alpha 0.00075 --seed 2 --predictor outputs/klg/predictor.h5 --output outputs/klg/embedding_0.00075.h5
+python -m cape.policy klg --data data/oai --alpha 0.00075 --seed 0 --embedding-seed 2 --predictor outputs/klg/predictor.h5 --embedding outputs/klg/embedding_0.00075.h5
 ```
 
 For a small training check, add `--epochs 1 --limit 128 --masks 8` to each training command. For deployment with an existing private policy, pass `--cache` and the corresponding predictor, embedding and seeds to `cape.policy`. [From-scratch and archive comparisons](results/README.md)

@@ -5,7 +5,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import numpy as np
+
 from cape import clinical
+from cape.prepare import prepare_iliadd, torch_cpu_permutation
 
 
 class ClinicalCurve(unittest.TestCase):
@@ -62,3 +65,31 @@ class ClinicalCurve(unittest.TestCase):
             self.assertEqual(float(rows["0.01"]["auroc"]), 0.375)
             self.assertAlmostEqual(float(rows["0.01"]["auroc_se"]), 0.125)
             self.assertEqual(float(rows["0.01"]["mean_cost"]), 1.5)
+
+
+class PreparedInputs(unittest.TestCase):
+    def test_sequential_cpu_permutations(self):
+        rng = np.random.RandomState(0)
+        # Two consecutive torch.randperm calls on toy arrays with a seeded CPU generator.
+        np.testing.assert_array_equal(
+            torch_cpu_permutation(7, rng), [4, 0, 5, 3, 2, 6, 1]
+        )
+        np.testing.assert_array_equal(torch_cpu_permutation(5, rng), [2, 4, 3, 1, 0])
+
+    def test_iliadd_keeps_observed_zeros_and_missing_values(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            static = np.arange(26, dtype=float).reshape(1, 1, 26)
+            dynamic = np.arange(80, dtype=float).reshape(1, 10, 8)
+            dynamic[0, 1, 2] = np.nan
+            labels = np.zeros((1, 10))
+            for split in ("train", "val", "test"):
+                np.savez(
+                    root / f"{split}_data.npz", x=dynamic, x_static=static, y=labels
+                )
+            for _, inputs in prepare_iliadd(root):
+                np.testing.assert_array_equal(
+                    inputs["x"][:, :, :26], np.repeat(static, 10, axis=1)
+                )
+                np.testing.assert_array_equal(inputs["x"][:, :, 26:], dynamic)
+                np.testing.assert_array_equal(inputs["y"], labels)

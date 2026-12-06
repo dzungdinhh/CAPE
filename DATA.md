@@ -1,12 +1,30 @@
 # Prepared clinical inputs
 
-Clinical experiments start from the study’s authorized, harmonized splits. Keep the three NPZ files per dataset outside version control. Raw study downloads require the study-specific harmonization, visit order and split assignments to reproduce the paper. Contact the study and CAPE authors for access to the corresponding prepared inputs under your agreement. The split sizes below count sequences.
+Clinical experiments start from the study’s authorized, harmonized splits. Keep the three NPZ files per dataset outside version control. You can also rebuild the split files from the authorized harmonized inputs listed below. Obtain those inputs through the study and CAPE authors under your agreement. Starting with a raw study download requires the upstream harmonization and cohort definitions. The split sizes below count sequences.
 
 | Task | Train / validation / test | Measurements per sequence | Required NPZ fields |
 | --- | --- | --- | --- |
 | ADNI | 642 / 160 / 200 | 12 visits, 4 biomarkers | `x`, `y`, `mask`, `feat_list` |
 | WOMAC and KLG | 3,141 / 737 / 2,367 knees | 7 visits, 27 features | `x`, `WOMAC`, `KLG` |
 | ILIADD | 27,999 / 6,140 / 6,140 windows | 10 visits, 34 features | `x`, `y` |
+
+## Rebuild the prepared inputs
+
+Set the source variables to the locations of the authorized inputs. The OAI output serves both WOMAC and KLG. Pass `--data data/oai` when running either task. The ILIADD output still requires the separate authorized initial-mask file for deployment.
+
+```bash
+python -m cape.prepare adni --source "$ADNI_HARMONIZED_NPZ" --output data/adni
+python -m cape.prepare oai --source "$OAI_COMBINED_NPZ" --output data/oai
+python -m cape.prepare iliadd --source "$ILIADD_V3_SPLITS" --output data/iliadd
+```
+
+- **ADNI** takes the 1,002-sequence, 41-feature `data_with_orig.npz` in its original order. The original code uses a seed-0 PyTorch CPU generator for two successive 80/20 splits. It first sets aside the test set, then splits the remaining 802 sequences into training and validation. The NumPy implementation reproduces the original CPU permutations.
+- **OAI** takes the study’s harmonized 6,245-knee `all_data.npz`. Its row order is 3,141 training knees, then 2,367 test knees, then 737 validation knees. This order belongs to that archive. To start from OAI source tables, the original preparation also requires the authorized KLG and WOMAC outcome sheets, enrollment covariates, visit-specific joint-space width tables and participant split manifests.
+- **ILIADD** takes the v3 `train_data.npz`, `val_data.npz` and `test_data.npz` windows with `x_static`, `x` and `y`. The preparation repeats the 26 baseline features across ten visits and appends the eight time-varying features. Missing entries and measured zeros retain their original values. The v2 test file has misaligned baseline rows; use v3.
+
+We compared every prepared model input and label against the archive, including row order, dtype and missing values, across all nine split files. The OAI export includes only the arrays needed for training and evaluation.
+
+## Access and schema
 
 **ADNI.** Obtain authorization through the Alzheimer’s Disease Neuroimaging Initiative. The archived input has 41 named feature columns. The loader retains FDG, AV45, Hippocampus and Entorhinal, in that order. PET features cost 1 and MRI features cost 0.5. Use `y` of shape (N, 12, 1) with three diagnosis classes, and `mask` of shape (N, 12) with 1 for valid diagnoses. [ADNI](https://adni.loni.usc.edu/) · [Terms of use](https://adni.loni.usc.edu/terms-of-use/)
 
