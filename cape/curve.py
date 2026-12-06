@@ -15,7 +15,7 @@ def main():
     parser.add_argument("--seeds", type=int, nargs="+", default=list(range(5)))
     parser.add_argument("--alphas", type=float, nargs="+")
     parser.add_argument(
-        "--predictor", type=Path, default=Path("checkpoints/synthetic/predictor.h5")
+        "--predictor", type=Path, help="Reuse a locally trained masked predictor"
     )
     parser.add_argument(
         "--plot", type=Path, help="Plot a previously aggregated curve CSV and exit"
@@ -23,8 +23,11 @@ def main():
     parser.add_argument("--output", type=Path, default=Path("outputs/synthetic-curve"))
     parser.add_argument(
         "--fixed-embeddings",
-        action="store_true",
-        help="Refit only partitions and plans from the released embeddings",
+        type=Path,
+        nargs="?",
+        const=Path("checkpoints/synthetic"),
+        metavar="DIR",
+        help="Build caches from local siamese_synthetic_<alpha>.h5 files in DIR",
     )
     args = parser.parse_args()
     if args.plot:
@@ -33,12 +36,17 @@ def main():
     config = json.loads(
         (Path(__file__).resolve().parents[1] / "configs/synthetic.json").read_text()
     )
-    if not args.predictor.exists():
-        if (
-            args.predictor != Path("checkpoints/synthetic/predictor.h5")
-            or args.fixed_embeddings
-        ):
-            parser.error(f"Missing predictor {args.predictor}")
+    alphas = args.alphas or config["alphas"]
+    if args.fixed_embeddings:
+        if args.predictor is None:
+            args.predictor = args.fixed_embeddings / "predictor.h5"
+        for alpha in alphas:
+            embedding = args.fixed_embeddings / f"siamese_synthetic_{alpha}.h5"
+            if not embedding.is_file():
+                parser.error(f"Missing embedding {embedding}")
+    if args.predictor is not None and not args.predictor.is_file():
+        parser.error(f"Missing predictor {args.predictor}")
+    if args.predictor is None:
         args.predictor = args.output / "predictor.h5"
         subprocess.run(
             [
@@ -54,14 +62,14 @@ def main():
             ],
             check=True,
         )
-    alphas = args.alphas or config["alphas"]
     rows = []
     for seed in args.seeds:
         for alpha in alphas:
             output = args.output / f"run_{seed}"
             embedding_seed = 2 if args.fixed_embeddings else seed
-            embedding = Path("checkpoints/synthetic") / f"siamese_synthetic_{alpha}.h5"
-            if not args.fixed_embeddings:
+            if args.fixed_embeddings:
+                embedding = args.fixed_embeddings / f"siamese_synthetic_{alpha}.h5"
+            else:
                 embedding = output / "embeddings" / f"{alpha}.h5"
                 subprocess.run(
                     [

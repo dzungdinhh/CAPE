@@ -26,9 +26,9 @@ def main():
         "--output", type=Path, default=Path("outputs/figure6-synthetic.png")
     )
     args = parser.parse_args()
-    source = Path(__file__).resolve().parents[1] / "results/figure6_synthetic.csv"
+    source = Path(__file__).resolve().parents[1] / "results/figure6.csv"
     with source.open() as f:
-        rows = list(csv.DictReader(f))
+        rows = [row for row in csv.DictReader(f) if row["dataset"] == "synthetic"]
     fig, ax = plt.subplots(figsize=(7, 4.8), layout="constrained")
     for method, (color, marker) in STYLES.items():
         series = sorted(

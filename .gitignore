@@ -11,7 +11,7 @@ __pycache__/
 *.npz
 *.h5
 /checkpoints/*
-!/checkpoints/synthetic/
+!/checkpoints/.gitkeep
 initial_masks.json
 *.keras
 *.ckpt

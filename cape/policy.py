@@ -187,6 +187,11 @@ def main():
     base = Path("checkpoints") / args.dataset
     predictor = args.predictor or base / "predictor.h5"
     embedding = args.embedding or base / f"siamese_{args.dataset}_{args.alpha}.h5"
+    for model_path, option in ((predictor, "--predictor"), (embedding, "--embedding")):
+        if not model_path.is_file():
+            parser.error(
+                f"Missing {model_path}. Pass {option} with a locally trained model."
+            )
     identity = policy_identity(
         args.dataset, config, predictor, embedding, args.seed, args.embedding_seed
     )

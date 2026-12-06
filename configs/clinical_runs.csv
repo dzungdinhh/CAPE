@@ -1,0 +1,21 @@
+dataset,alpha,embedding_seeds
+adni,0.07,1 2 3
+adni,0.05,1 2 3
+adni,0.01,1 2 3
+adni,0.006,1 2 3
+adni,0.003,1 2 3
+adni,0.001,1 2 3
+adni,0.0007,1 2 3
+womac,0.009,2
+womac,0.006,2
+womac,0.005,2
+womac,0.0025,2
+klg,0.006,2
+klg,0.005,2
+klg,0.0025,2
+klg,0.001,2
+iliadd,0.007,1
+iliadd,0.01,1 2
+iliadd,0.003,1
+iliadd,0.001,1
+iliadd,0.0007,1 2

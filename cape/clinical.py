@@ -36,7 +36,7 @@ def main():
     data = args.data or Path("data") / task
     output = args.output or Path("outputs/clinical") / task
 
-    source = Path(__file__).resolve().parents[1] / "results/figure6_cape.csv"
+    source = Path(__file__).resolve().parents[1] / "configs/clinical_runs.csv"
     with source.open() as handle:
         rows = [row for row in csv.DictReader(handle) if row["dataset"] == task]
     if args.alphas:
@@ -46,9 +46,8 @@ def main():
                 f"Values outside the displayed {task} curve: {sorted(missing)}"
             )
         rows = [row for row in rows if float(row["alpha"]) in args.alphas]
-    # Single OAI embeddings lack a saved seed tag. Use their resolved config seed.
     points = {
-        row["alpha"]: [int(seed) for seed in row["embedding_seeds"].split()] or [2]
+        row["alpha"]: [int(seed) for seed in row["embedding_seeds"].split()]
         for row in rows
     }
     mask_args = []
