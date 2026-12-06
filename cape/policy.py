@@ -16,9 +16,26 @@ from .partition import build_cluster_cache
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def settings(dataset, alpha, embedding_seed):
+def settings(dataset, alpha, embedding_seed, initial_masks=None):
     config = json.loads((ROOT / "configs" / f"{dataset}.json").read_text())
     config["acquisition_cost"] = alpha
+    if dataset == "iliadd":
+        if initial_masks is None or not initial_masks.is_file():
+            raise ValueError(
+                "ILIADD requires the authorized initial_masks.json (see DATA.md)"
+            )
+        masks = json.loads(initial_masks.read_text())
+        key = f"{embedding_seed}/{alpha:g}"
+        if key not in masks:
+            raise ValueError(
+                f"Missing archived ILIADD initial mask for seed/alpha {key}"
+            )
+        bits = masks[key]
+        if len(bits) != len(config["mod_cost"]) or any(
+            b not in ("0", "1") for b in bits
+        ):
+            raise ValueError("Expected one binary digit per ILIADD modality")
+        config["first_mod"] = [int(bit) for bit in bits]
     return config
 
 
@@ -140,9 +157,14 @@ def evaluate(dataset, data, config, classifier, tower, cache):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("dataset", choices=("synthetic",))
+    parser.add_argument(
+        "dataset", choices=("synthetic", "adni", "womac", "klg", "iliadd")
+    )
     parser.add_argument("--alpha", type=float, default=0.03)
     parser.add_argument("--data", type=Path)
+    parser.add_argument(
+        "--initial-masks", type=Path, help="Private ILIADD seed/alpha initial masks"
+    )
     parser.add_argument("--predictor", type=Path)
     parser.add_argument("--embedding", type=Path)
     parser.add_argument("--embedding-seed", type=int, default=2)
@@ -156,7 +178,12 @@ def main():
     parser.add_argument("--output", type=Path, default=Path("outputs"))
     args = parser.parse_args()
     data = args.data or Path("data") / args.dataset
-    config = settings(args.dataset, args.alpha, args.embedding_seed)
+    config = settings(
+        args.dataset,
+        args.alpha,
+        args.embedding_seed,
+        args.initial_masks or data / "initial_masks.json",
+    )
     base = Path("checkpoints") / args.dataset
     predictor = args.predictor or base / "predictor.h5"
     embedding = args.embedding or base / f"siamese_{args.dataset}_{args.alpha}.h5"

@@ -10,5 +10,8 @@ __pycache__/
 *.pkl
 *.npz
 *.h5
-!checkpoints/synthetic/*.npz
-!checkpoints/synthetic/*.h5
+/checkpoints/*
+!/checkpoints/synthetic/
+initial_masks.json
+*.keras
+*.ckpt

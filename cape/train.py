@@ -43,7 +43,11 @@ def train_predictor(train, val, config, args):
     x, labels = masked_examples(*train, repeats)
     valid = masked_examples(*val, config["masksper_val"])
     model = create_mlp(x.shape[1], config["hidden_dim"], labels.shape[-1])
-    metric, monitor = "accuracy", "val_accuracy"
+    if args.dataset == "synthetic":
+        metric, monitor = "accuracy", "val_accuracy"
+    else:
+        metric = tf.keras.metrics.AUC(name="auc", multi_label=args.dataset != "womac")
+        monitor = "val_auc"
     model.compile(optimizer="adam", loss="categorical_crossentropy", metrics=[metric])
     model.fit(
         x,
@@ -140,7 +144,9 @@ def train_embedding(train, val, config, args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("stage", choices=("predictor", "embedding"))
-    parser.add_argument("dataset", choices=("synthetic",))
+    parser.add_argument(
+        "dataset", choices=("synthetic", "adni", "womac", "klg", "iliadd")
+    )
     parser.add_argument("--data", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--predictor", type=Path)

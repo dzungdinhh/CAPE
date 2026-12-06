@@ -8,6 +8,8 @@ CAPE learns which measurements to acquire and when to acquire them. A masked pre
 
 At deployment, the nearest centroid supplies a plan. CAPE acquires the available features at the plan’s earliest selected visit, observes their values, embeds the updated trajectory, and replans. Skipped visits expire. An empty plan ends acquisition. The reported horizontal coordinate is the mean realized cost per sequence, including initial measurements.
 
+**What you can reproduce.** A public clone regenerates all five Figure 6 panels from the archived numerical inputs and exactly replays the seven synthetic policies. Retraining produces a new estimate of the curve. The release includes clinical training and evaluation code and configs for all four tasks. Running those experiments requires authorized prepared splits. The 56 archived clinical replays, four cache refits, and training checks are described in the [verification results](results/README.md).
+
 ## Quickstart
 
 From a Linux shell with Python 3.10, clone the release and install its CPU dependencies in an isolated environment.
@@ -30,20 +32,26 @@ Expected accuracy is **0.7916667** over 12,000 predictions and mean cost is **7.
 
 ```bash
 python -m unittest discover -s tests -v
-python -m cape.curve --plot results/synthetic_comparison.csv --output outputs/verified-curve
+python -m cape.figure --output outputs/figure6.png
 ```
 
-## Synthetic performance
+## Figure 6
 
-![Synthetic accuracy versus realized cost for CAPE, six baselines and the all-features predictor](figures/figure6-synthetic.png)
+![Five panels comparing accuracy or AUROC against average realized acquisition cost on Synthetic, ADNI, WOMAC, KLG and ILIADD](figures/figure6.png)
 
-Regenerate this panel with `python -m cape.figure`. It uses the original 33 plotted points and the all-features reference. The published five-panel figure is available in the paper. [Archived synthetic plot inputs](results/figure6_synthetic.csv) · [Figure 6, Dinh et al.](https://arxiv.org/html/2507.12412v3#A2.F6)
+The figure command renders every displayed method and all five all-features references from 160 archived operating points and five reference values. Figure 6 is by Dinh et al., distributed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Original figure and caption](https://arxiv.org/html/2507.12412v3#A2.F6) · [Plot data](results/figure6.csv)
 
-At α = 0.03, all 1,200 test trajectories reproduce the archived acquisitions. The five new embedding and cache fits give mean accuracy 0.78583 ± 0.00252 and mean cost 7.10367 ± 0.02642 (standard error). Run the command below to draw all seven operating points with standard errors. [Recorded runs](results/synthetic_runs.csv) · [Numerical comparison](results/synthetic_comparison.csv) · [The paper’s complete Figure 6](https://arxiv.org/html/2507.12412v3#A2.F6)
+| Dataset | Lower-cost CAPE (cost, performance) | Higher-cost CAPE (cost, performance) | All-features performance |
+| --- | ---: | ---: | ---: |
+| Synthetic, accuracy | 7.114, 0.792 | 13.8775, 0.883 | 0.845 |
+| ADNI, AUROC | 2.781, 0.747 | 12.013, 0.757 | 0.757 |
+| WOMAC, AUROC | 8.673, 0.628 | 17.395, 0.622 | 0.683 |
+| KLG, AUROC | 9.147, 0.815 | 33.758, 0.835 | 0.843 |
+| ILIADD, AUROC | 16.672, 0.786 | 86.450, 0.846 | 0.882 |
 
-```bash
-python -m cape.curve --plot results/synthetic_comparison.csv --output outputs/verified-curve
-```
+The table includes the CAPE operating points cited in Table 1 and the endpoints displayed for ADNI. Archived Figure 6 uses a curated subset of the grid and several error-bar conventions. Its source rows do not establish five independent CAPE runs at every point. The new five-run synthetic curve reports the sample standard error for both coordinates. [Run counts, selection and verification](results/README.md)
+
+For the standalone Synthetic panel, run `python -m cape.figure_synthetic`. [Synthetic panel inputs](results/figure6_synthetic.csv)
 
 ## Synthetic data and training
 
@@ -70,7 +78,27 @@ python -m cape.policy synthetic --alpha 0.03 --seed 0 --embedding-seed 2 --predi
 
 To draw the verified five-run synthetic curve from the compact results, run `python -m cape.curve --plot results/synthetic_comparison.csv --output outputs/verified-curve`. Both error bars are standard errors across five fits.
 
-The predictor selects the checkpoint with the highest validation accuracy. The embedding selects the lowest validation contrastive loss. Cache construction then pools training and validation sequences, samples 5,000 random, sparse and structured plans per region, and retains the ten best after availability and expiration masking. The held-out synthetic labels enter only metric computation.
+The predictor selects the checkpoint with the highest validation accuracy (synthetic) or validation AUC (clinical). The embedding selects the lowest validation contrastive loss. Cache construction then pools training and validation sequences, samples 5,000 random, sparse and structured plans per region, and retains the ten best after availability and expiration masking. Test target values enter metric computation. The historical OAI and ILIADD evaluators also use label availability to exclude visits after the last valid target. The source plotting pipeline’s historical selection rules are documented with the numerical results.
+
+## Clinical experiments
+
+Use prepared, authorized train, validation and test splits. The loader accepts three NPZ files named `train_data.npz`, `val_data.npz` and `test_data.npz`. Arrays are sequence × visit × feature in the original file order. Place the files under `data/<dataset>/` or pass `--data` to all three stages. Keep clinical checkpoints, policy caches, per-person predictions and acquisition traces in private storage. The public `results/` CSVs contain experiment-level statistics. [Access, split sizes and field definitions](DATA.md)
+
+With the prepared splits in their default directories, run the following shell loop for the four tasks. ILIADD also requires the private initial-mask file described in DATA.md. Each triple is dataset, α, embedding seed. To run the full tradeoff grid, repeat the embedding and policy commands for each α in the corresponding JSON config. Train the predictor once per dataset.
+
+```bash
+for setting in "adni 0.003 2" "womac 0.009 2" "klg 0.006 2" "iliadd 0.01 1"; do
+  read -r task alpha model_seed <<< "$setting"
+  model_dir="outputs/models/$task"
+  cache_seed=0
+  if [ "$task" = iliadd ]; then cache_seed=$model_seed; fi
+  python -m cape.train predictor "$task" --seed 2 --output "$model_dir/predictor.h5" || break
+  python -m cape.train embedding "$task" --alpha "$alpha" --seed "$model_seed" --predictor "$model_dir/predictor.h5" --output "$model_dir/embedding_$alpha.h5" || break
+  python -m cape.policy "$task" --alpha "$alpha" --seed "$cache_seed" --embedding-seed "$model_seed" --predictor "$model_dir/predictor.h5" --embedding "$model_dir/embedding_$alpha.h5" || break
+done
+```
+
+Each policy run writes `policy.npz` and `metrics.json`. To replay a policy, pass its path with `--cache` and the same weights and seeds. For a small training check, add `--epochs 1 --limit 128 --masks 8` to each training command. Full-split clinical deployment replays and cache refits, and the separate scope of the training checks, are recorded in the [verification results](results/README.md).
 
 ## Citation and license
 
@@ -84,4 +112,4 @@ The predictor selects the checkpoint with the highest validation accuracy. The e
 }
 ```
 
-The authors have yet to select a software license.
+The authors have yet to select a software license. Figure attribution and the clinical data providers’ access terms apply separately.
