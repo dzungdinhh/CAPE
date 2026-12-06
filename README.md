@@ -35,6 +35,10 @@ python -m cape.curve --plot results/synthetic_comparison.csv --output outputs/ve
 
 ## Synthetic performance
 
+![Synthetic accuracy versus realized cost for CAPE, six baselines and the all-features predictor](figures/figure6-synthetic.png)
+
+Regenerate this panel with `python -m cape.figure`. It uses the original 33 plotted points and the all-features reference. The published five-panel figure is available in the paper. [Archived synthetic plot inputs](results/figure6_synthetic.csv) · [Figure 6, Dinh et al.](https://arxiv.org/html/2507.12412v3#A2.F6)
+
 At α = 0.03, all 1,200 test trajectories reproduce the archived acquisitions. The five new embedding and cache fits give mean accuracy 0.78583 ± 0.00252 and mean cost 7.10367 ± 0.02642 (standard error). Run the command below to draw all seven operating points with standard errors. [Recorded runs](results/synthetic_runs.csv) · [Numerical comparison](results/synthetic_comparison.csv) · [The paper’s complete Figure 6](https://arxiv.org/html/2507.12412v3#A2.F6)
 
 ```bash
