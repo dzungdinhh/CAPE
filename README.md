@@ -2,7 +2,7 @@
 
 This repository contains the official code for the NeurIPS 2026 paper [Contrastive Nonmyopic Objective Cost-Tradeoff Acquisition for Longitudinal Data](https://arxiv.org/abs/2507.12412).
 
-CAPE learns which measurements to acquire and when. It groups partially observed trajectories with similar acquisition needs and caches a plan for each group. At deployment, it retrieves the nearest group’s plan, takes the earliest scheduled measurements, and replans once their values are observed.
+CAPE is a partitioning acquisition policy for longitudinal active feature acquisition. It defines NOCT, an oracle-based objective that scores a plan for acquiring features at future timepoints by combining expected predictive loss with acquisition cost. Using NOCT, CAPE learns a contrastive embedding that groups masked partial observations by the expected utility of future acquisitions. Offline, CAPE partitions the embedded training states at each timepoint, scores candidate plans within each partition using a plug-in estimate of NOCT, and caches the lowest-scoring plan. At inference, CAPE retrieves a plan by nearest-centroid lookup, takes the earliest scheduled measurements, and replans using their observed values.
 
 ![Offline, CAPE embeds partial histories and caches acquisition plans. At deployment, it retrieves the nearest centroid’s plan, observes the next measurements, and reassesses.](figures/method.png)
 
