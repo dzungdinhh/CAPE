@@ -17,9 +17,6 @@ class ClinicalCurve(unittest.TestCase):
             root = Path(directory)
             seeds = range(5)
             pairs = [(alpha, seed) for alpha in ("0.007", "0.01") for seed in seeds]
-            (root / "initial_masks.json").write_text(
-                json.dumps({f"{seed}/{alpha}": "0" * 34 for alpha, seed in pairs})
-            )
             fits, policies = [], []
 
             def run(module, *args):
@@ -27,12 +24,10 @@ class ClinicalCurve(unittest.TestCase):
                     fits.append(args[0])
                     return
                 options = dict(zip(args[1::2], args[2::2]))
-                alpha = options["--alpha"]
+                alpha = str(options["--alpha"])
                 seed = options["--embedding-seed"]
                 self.assertEqual(options["--seed"], seed)
-                self.assertEqual(
-                    options["--initial-masks"], root / "initial_masks.json"
-                )
+
                 policies.append((alpha, seed))
                 destination = (
                     root / "iliadd" / f"embedding_{seed}" / f"seed_{seed}" / alpha
@@ -79,25 +74,10 @@ class ClinicalCurve(unittest.TestCase):
         )
         with path.open() as handle:
             for row in csv.DictReader(handle):
-                with self.subTest(dataset=row["dataset"], alpha=row["alpha"]):
+                with self.subTest(dataset=row["dataset"]):
                     self.assertEqual(
                         list(map(int, row["embedding_seeds"].split())), list(range(5))
                     )
-
-    def test_iliadd_optional_initial_masks(self):
-        from cape.policy import settings
-
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "initial_masks.json"
-            count = len(settings("iliadd", 0.01, 0)["mod_cost"])
-            mask = "1" + "0" * (count - 1)
-            path.write_text(json.dumps({"0/0.01": mask}))
-            self.assertEqual(
-                settings("iliadd", 0.01, 0, path)["first_mod"], list(map(int, mask))
-            )
-            self.assertEqual(
-                settings("iliadd", 0.01, 4, path)["first_mod"], [0] * count
-            )
 
 
 class PreparedInputs(unittest.TestCase):

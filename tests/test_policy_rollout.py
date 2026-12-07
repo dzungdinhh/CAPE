@@ -34,7 +34,7 @@ class PolicyRollout(unittest.TestCase):
             data = Path(directory)
             np.savez(data / "test.npz", x=np.ones((2, 3, 2)), y=[[0, 0, 0], [1, 1, 1]])
             path = data / "policy.npz"
-            identity = {"dataset": "synthetic"}
+            identity = {"dataset": "synthetic", **config}
             save_policy(path, cache, identity)
             metrics, masks, predictions = evaluate(
                 "synthetic",

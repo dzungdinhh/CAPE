@@ -17,12 +17,6 @@
     0.5,
     0.5
   ],
-  "first_mod": [
-    1,
-    1,
-    1,
-    1
-  ],
   "hidden_dim": 10,
   "embedding_dim": 32,
   "epochs": 150,
@@ -32,5 +26,9 @@
   "mask_ratio": 0.8,
   "embedding_num_masks": 1000,
   "predictor_batch_size": 2048,
-  "predictor_epochs": 100
+  "predictor_epochs": 100,
+  "embedding_hidden_layers": 4,
+  "embedding_activation": "relu",
+  "initial_search_queries": 50,
+  "initial_search_plans": 1000
 }

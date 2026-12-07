@@ -1,4 +1,4 @@
-"""Generate the digit and countdown sequences from Section 4.1."""
+"""Generate the digit and countdown sequences for the synthetic experiment."""
 
 import argparse
 import json
@@ -11,16 +11,15 @@ def running_labels(digits, counter):
     return np.cumsum(np.where(counter == 0, digits, 0), axis=-1)
 
 
-def generate(output, mode="paper", seed=42):
-    if mode not in ("paper", "archive"):
-        raise ValueError(f"Unknown generator mode: {mode}")
-    min_start = 0 if mode == "paper" else 1
+def generate(output, mode="archive", seed=42):
+    if mode != "archive":
+        raise ValueError("Synthetic countdowns start at 1 or 2")
     rng = np.random.RandomState(seed)
     x = np.empty((8000, 10, 2), dtype=np.int64)
     for sequence in x:
         position = 0
         while position < len(sequence):
-            start = rng.randint(min_start, 3)
+            start = rng.randint(1, 3)
             countdown = np.arange(start, -1, -1)
             digits = rng.randint(0, 3, size=start + 1)
             count = min(len(sequence) - position, len(countdown))
@@ -36,7 +35,7 @@ def generate(output, mode="paper", seed=42):
             dict(
                 mode=mode,
                 seed=seed,
-                classes=10 if mode == "archive" and seed == 42 else 21,
+                classes=10 if seed == 42 else 11,
             )
         )
         + "\n"
@@ -47,21 +46,16 @@ def generate(output, mode="paper", seed=42):
         ("test", slice(6800, 8000)),
     ):
         arrays = dict(x=scaled[rows], y=labels[rows])
-        if mode == "paper":
-            arrays["x_raw"] = x[rows].astype(np.uint8)
+        arrays["x_raw"] = x[rows].astype(np.uint8)
         np.savez_compressed(output / f"{name}.npz", **arrays)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--mode", choices=("paper", "archive"), default="paper")
+    parser.add_argument(
+        "--mode", choices=("archive",), default="archive", help=argparse.SUPPRESS
+    )
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    generate(
-        args.output
-        or Path("data")
-        / ("synthetic" if args.mode == "paper" else "synthetic-archive"),
-        args.mode,
-        args.seed,
-    )
+    generate(args.output or Path("data/synthetic"), args.mode, args.seed)

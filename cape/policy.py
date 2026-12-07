@@ -9,6 +9,7 @@ import numpy as np
 
 from .data import flatten, one_hot, read_split
 from .deployment import deploy
+from .initial_acquisition import select_initial_modalities
 from .metrics import compute_metrics
 from .models import load_keras_compat_model, load_siamese_embedding_tower
 from .partition import build_cluster_cache
@@ -16,22 +17,9 @@ from .partition import build_cluster_cache
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def settings(dataset, alpha, embedding_seed, initial_masks=None):
+def settings(dataset, alpha):
     config = json.loads((ROOT / "configs" / f"{dataset}.json").read_text())
     config["acquisition_cost"] = alpha
-    if dataset == "iliadd":
-        # The original policy starts empty when no study-specific mask is supplied.
-        bits = "0" * len(config["mod_cost"])
-        if initial_masks is not None:
-            if not initial_masks.is_file():
-                raise ValueError(f"Initial mask file does not exist: {initial_masks}")
-            masks = json.loads(initial_masks.read_text())
-            bits = masks.get(f"{embedding_seed}/{alpha:g}", bits)
-        if len(bits) != len(config["mod_cost"]) or any(
-            b not in ("0", "1") for b in bits
-        ):
-            raise ValueError("Expected one binary digit per ILIADD modality")
-        config["first_mod"] = [int(bit) for bit in bits]
     return config
 
 
@@ -53,7 +41,7 @@ def policy_identity(
 ):
     return {
         "dataset": dataset,
-        "first_mod": config["first_mod"],
+        **({"first_mod": config["first_mod"]} if "first_mod" in config else {}),
         "mod_cost": config["mod_cost"],
         "partition_seed": partition_seed,
         "embedding_seed": embedding_seed,
@@ -79,11 +67,23 @@ def load_policy(path, alpha, identity):
     with np.load(path) as arrays:
         if float(arrays["alpha"]) != alpha:
             raise ValueError("Cache alpha differs from the requested policy")
-        if json.loads(str(arrays["identity"])) != identity:
+        saved = json.loads(str(arrays["identity"]))
+        first_mod = saved.get("first_mod")
+        if (
+            not isinstance(first_mod, list)
+            or len(first_mod) != len(identity["mod_cost"])
+            or any(bit not in (0, 1) for bit in first_mod)
+        ):
+            raise ValueError("Invalid initial modalities in saved policy")
+        if saved != {"first_mod": first_mod, **identity}:
             raise ValueError(
                 "Cache model weights, dataset, costs, initial mask or seeds differ"
             )
-        cache = {"num_time": int(arrays["num_time"]), "by_time": {}}
+        cache = {
+            "num_time": int(arrays["num_time"]),
+            "by_time": {},
+            "first_mod": first_mod,
+        }
         for visit in range(1, cache["num_time"]):
             prefix = f"{visit}_"
             if prefix + "centroids" not in arrays:
@@ -105,6 +105,9 @@ def load_policy(path, alpha, identity):
 
 def fit(dataset, data, config, classifier, tower, seed, plans):
     splits = [read_split(dataset, data, phase) for phase in ("train", "val")]
+    config["first_mod"] = select_initial_modalities(
+        *splits, classifier, tower, config, seed
+    )
     x, labels, available = [np.concatenate(arrays) for arrays in zip(*splits)]
     x = flatten(x)
     return build_cluster_cache(
@@ -158,9 +161,6 @@ def main():
     )
     parser.add_argument("--alpha", type=float, default=0.03)
     parser.add_argument("--data", type=Path)
-    parser.add_argument(
-        "--initial-masks", type=Path, help="Private ILIADD seed/alpha initial masks"
-    )
     parser.add_argument("--predictor", type=Path)
     parser.add_argument("--embedding", type=Path)
     parser.add_argument("--embedding-seed", type=int, default=2)
@@ -174,13 +174,7 @@ def main():
     parser.add_argument("--output", type=Path, default=Path("outputs"))
     args = parser.parse_args()
     data = args.data or Path("data") / args.dataset
-    local_masks = data / "initial_masks.json"
-    config = settings(
-        args.dataset,
-        args.alpha,
-        args.embedding_seed,
-        args.initial_masks or (local_masks if local_masks.is_file() else None),
-    )
+    config = settings(args.dataset, args.alpha)
     base = Path("checkpoints") / args.dataset
     predictor = args.predictor or base / "predictor.h5"
     embedding = args.embedding or base / f"siamese_{args.dataset}_{args.alpha}.h5"
@@ -204,10 +198,12 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     if args.cache:
         cache = load_policy(args.cache, args.alpha, identity)
+        config["first_mod"] = cache["first_mod"]
     else:
         cache = fit(
             args.dataset, data, config, classifier, tower, args.seed, args.plans
         )
+        identity["first_mod"] = config["first_mod"]
         save_policy(output / "policy.npz", cache, identity)
     metrics, _, _ = evaluate(args.dataset, data, config, classifier, tower, cache)
     metrics.update(

@@ -44,6 +44,36 @@ class Acquisition(unittest.TestCase):
         )
         np.testing.assert_array_equal(targets, [[1, 0], [0, 1]])
 
+    def test_initial_search_trades_predictive_value_against_cost(self):
+        import tensorflow as tf
+        from cape.initial_acquisition import select_initial_modalities
+
+        # The first feature determines the class; the second is constant.
+        x = np.array([[[-1, 1]], [[1, 1]]] * 6, dtype=np.float32)
+        y = (x[:, :, 0] > 0).astype(int)
+        split = (x, y, np.ones_like(x, dtype=bool))
+        inputs = tf.keras.Input(shape=(3,))
+        signal = inputs[:, 0]
+        classifier = tf.keras.Model(inputs, tf.stack([-signal, signal], axis=1))
+        features = tf.keras.Input(shape=(2,))
+        tower = tf.keras.Model(features, features)
+        config = dict(
+            initial_search_queries=6,
+            initial_search_plans=8,
+            mask_ratio=1.0,
+            mod_cost=[1, 1],
+            acquisition_cost=0.01,
+        )
+        self.assertEqual(
+            select_initial_modalities(split, split, classifier, tower, config, 2),
+            [1, 0],
+        )
+        config["acquisition_cost"] = 2.0
+        self.assertEqual(
+            select_initial_modalities(split, split, classifier, tower, config, 2),
+            [0, 0],
+        )
+
     def test_cache_checks_alpha_and_embedding(self):
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)
@@ -52,7 +82,12 @@ class Acquisition(unittest.TestCase):
             predictor.write_bytes(b"fixed predictor")
             embedding.write_bytes(b"fixed embedding")
             identity = policy_identity(
-                "synthetic", settings("synthetic", 0.03, 2), predictor, embedding, 0, 2
+                "synthetic",
+                dict(settings("synthetic", 0.03), first_mod=[1, 0]),
+                predictor,
+                embedding,
+                0,
+                2,
             )
             path = base / "policy.npz"
             save_policy(
@@ -61,6 +96,7 @@ class Acquisition(unittest.TestCase):
                 identity,
             )
             self.assertEqual(load_policy(path, 0.03, identity)["num_time"], 10)
+            self.assertEqual(load_policy(path, 0.03, identity)["first_mod"], [1, 0])
             with self.assertRaises(ValueError):
                 load_policy(path, 0.02, identity)
             with self.assertRaises(ValueError):

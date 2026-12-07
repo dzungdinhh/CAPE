@@ -26,7 +26,7 @@ class SyntheticData(unittest.TestCase):
             "test": "b2d669f27dab77325917d210c12b315a2bc51f6596aee00422cd4acea4d3fa61",
         }
         with tempfile.TemporaryDirectory() as directory:
-            generate(Path(directory), mode="archive")
+            generate(Path(directory))
             for split, expected in hashes.items():
                 with (
                     self.subTest(split=split),
@@ -36,15 +36,15 @@ class SyntheticData(unittest.TestCase):
                     hash_value.update(data["y"].astype("<i8").tobytes())
                     self.assertEqual(hash_value.hexdigest(), expected)
 
-    def test_default_splits_follow_section_4_1(self):
+    def test_default_splits_and_countdowns(self):
         config_path = Path(__file__).resolve().parents[1] / "configs/synthetic.json"
         config = json.loads(config_path.read_text())
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             generate(root)
             meta = json.loads((root / "generator.json").read_text())
-            self.assertEqual(meta, {"mode": "paper", "seed": 42, "classes": 21})
-            self.assertEqual(config["classes"], 21)
+            self.assertEqual(meta, {"mode": "archive", "seed": 42, "classes": 10})
+            self.assertEqual(config["classes"], 10)
             for split, count in (("train", 5600), ("val", 1200), ("test", 1200)):
                 with self.subTest(split=split), np.load(root / f"{split}.npz") as data:
                     raw = data["x_raw"]
@@ -54,9 +54,20 @@ class SyntheticData(unittest.TestCase):
                     starts = np.column_stack(
                         (np.ones(count, dtype=bool), counter[:, :-1] == 0)
                     )
-                    for draws in (digits.ravel(), counter[starts]):
-                        proportions = np.bincount(draws, minlength=3) / draws.size
-                        np.testing.assert_allclose(proportions, [1 / 3] * 3, atol=0.025)
+                    np.testing.assert_allclose(
+                        np.bincount(digits.ravel()) / digits.size,
+                        [1 / 3] * 3,
+                        atol=0.025,
+                    )
+                    reset = counter[starts]
+                    np.testing.assert_allclose(
+                        np.bincount(reset, minlength=3) / reset.size,
+                        [0, 0.5, 0.5],
+                        atol=0.025,
+                    )
+                    self.assertFalse(
+                        np.any((counter[:, :-1] == 0) & (counter[:, 1:] == 0))
+                    )
                     continuing = counter[:, :-1] > 0
                     np.testing.assert_array_equal(
                         counter[:, 1:][continuing], counter[:, :-1][continuing] - 1
@@ -76,7 +87,7 @@ class SyntheticData(unittest.TestCase):
         config = json.loads(
             (Path(__file__).resolve().parents[1] / "configs/synthetic.json").read_text()
         )
-        self.assertEqual(config["first_mod"], [1, 1])
+        self.assertNotIn("first_mod", config)
         self.assertEqual(config["mod_cost"], [1, 1])
         self.assertEqual(
             config["alphas"], [0.0009, 0.002, 0.006, 0.008, 0.01, 0.02, 0.03]
@@ -98,7 +109,7 @@ class SyntheticData(unittest.TestCase):
             ]
 
         self.assertEqual(
-            dense_layers(predictor), [(10, "relu"), (10, "relu"), (21, "softmax")]
+            dense_layers(predictor), [(10, "relu"), (10, "relu"), (10, "softmax")]
         )
         self.assertEqual(dense_layers(tower), [(32, "relu")] * 4 + [(32, "linear")])
 

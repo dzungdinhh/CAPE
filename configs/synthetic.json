@@ -9,13 +9,9 @@
     0.02,
     0.03
   ],
-  "classes": 21,
+  "classes": 10,
   "nearest_members": 0,
   "mod_cost": [
-    1,
-    1
-  ],
-  "first_mod": [
     1,
     1
   ],
@@ -27,6 +23,8 @@
   "batch_size": 128,
   "masksper_train": 128,
   "masksper_val": 5,
-  "mask_ratio": 1.0,
-  "embedding_num_masks": 1000
+  "mask_ratio": 1,
+  "embedding_num_masks": 1000,
+  "initial_search_queries": 10,
+  "initial_search_plans": 1000
 }

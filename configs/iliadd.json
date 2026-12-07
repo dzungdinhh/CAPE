@@ -55,8 +55,8 @@
     1.0,
     1.0
   ],
-  "hidden_dim": 64,
-  "embedding_dim": 128,
+  "hidden_dim": 32,
+  "embedding_dim": 64,
   "epochs": 150,
   "batch_size": 32,
   "masksper_train": 16,
@@ -64,5 +64,9 @@
   "mask_ratio": 0.5,
   "embedding_num_masks": 512,
   "predictor_batch_size": 2048,
-  "predictor_epochs": 150
+  "predictor_epochs": 150,
+  "embedding_hidden_layers": 4,
+  "embedding_activation": "relu",
+  "initial_search_queries": 50,
+  "initial_search_plans": 512
 }

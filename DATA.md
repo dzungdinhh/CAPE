@@ -8,6 +8,6 @@ python -m cape.prepare oai --source "$OAI_SOURCE" --output data/oai
 python -m cape.prepare iliadd --source "$ILIADD_SOURCE" --output data/iliadd
 ```
 
-WOMAC and KLG share the OAI splits. For ILIADD, place study-provided initial masks in `initial_masks.json` in the prepared directory, or pass `--initial-masks`. Runs without a supplied mask start with no features acquired. Keep clinical inputs and generated files in private storage.
+WOMAC and KLG share the OAI splits. Keep clinical inputs and generated files in private storage.
 
 For a new dataset, copy the closest dataset JSON in `configs/` and adapt the loader and command-line entry points to recognize it. [Configuration guidance](README.md#data-preparation-and-configuration)

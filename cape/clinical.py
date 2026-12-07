@@ -22,7 +22,7 @@ def main():
         "--data", type=Path, help="Directory containing the three authorized splits"
     )
     parser.add_argument(
-        "--alphas", type=float, nargs="+", help="Subset of displayed operating points"
+        "--alphas", type=float, nargs="+", help="Subset of the configured alpha grid"
     )
     parser.add_argument(
         "--output", type=Path, help="Private destination for this experiment"
@@ -30,45 +30,21 @@ def main():
     parser.add_argument(
         "--predictor", type=Path, help="Reuse a locally fitted predictor"
     )
-    parser.add_argument(
-        "--initial-masks", type=Path, help="Authorized ILIADD initial_masks.json"
-    )
     args = parser.parse_args()
     task = args.dataset
     data = args.data or Path("data") / task
     output = args.output or Path("outputs/clinical") / task
 
-    source = Path(__file__).resolve().parents[1] / "configs/clinical_runs.csv"
-    with source.open() as handle:
-        rows = [row for row in csv.DictReader(handle) if row["dataset"] == task]
+    config_dir = Path(__file__).resolve().parents[1] / "configs"
+    alphas = json.loads((config_dir / f"{task}.json").read_text())["alphas"]
     if args.alphas:
-        missing = set(args.alphas) - {float(row["alpha"]) for row in rows}
-        if missing:
-            parser.error(
-                f"Values outside the displayed {task} curve: {sorted(missing)}"
-            )
-        rows = [row for row in rows if float(row["alpha"]) in args.alphas]
-    points = {
-        row["alpha"]: [int(seed) for seed in row["embedding_seeds"].split()]
-        for row in rows
-    }
-    for seeds in points.values():
-        validate_run_seeds(seeds)
-    mask_args = []
-    if task == "iliadd":
-        from .policy import settings
-
-        mask_path = args.initial_masks
-        if mask_path is None and (data / "initial_masks.json").is_file():
-            mask_path = data / "initial_masks.json"
-        try:
-            for alpha, seeds in points.items():
-                for seed in seeds:
-                    settings(task, float(alpha), seed, mask_path)
-        except ValueError as error:
-            parser.error(str(error))
-        if mask_path is not None:
-            mask_args = ["--initial-masks", mask_path]
+        if set(args.alphas) - set(alphas):
+            parser.error(f"Alpha outside the configured {task} grid")
+        alphas = list(dict.fromkeys(args.alphas))
+    with (config_dir / "clinical_runs.csv").open() as handle:
+        row = next(row for row in csv.DictReader(handle) if row["dataset"] == task)
+    seeds = [int(seed) for seed in row["embedding_seeds"].split()]
+    validate_run_seeds(seeds)
 
     predictor = args.predictor or output / "predictor.h5"
     if args.predictor is None:
@@ -87,7 +63,7 @@ def main():
         parser.error(f"Missing predictor: {predictor}")
 
     summary = []
-    for alpha, seeds in points.items():
+    for alpha in alphas:
         scores, costs = [], []
         for seed in seeds:
             embedding = output / "embeddings" / f"seed_{seed}" / f"{alpha}.h5"
@@ -112,7 +88,6 @@ def main():
                 seed,
                 "--output",
                 output,
-                *mask_args,
             )
             directory = (
                 output / task / f"embedding_{seed}" / f"seed_{seed}" / str(float(alpha))
