@@ -64,7 +64,7 @@ python -m cape.clinical iliadd
 
 ![Figure 6. Accuracy on Synthetic and AUROC on ADNI, WOMAC, KLG, and ILIADD versus average realized acquisition cost.](figures/figure6.png)
 
-Figure 6 from the paper’s appendix, Dinh et al. [Figure and caption](https://arxiv.org/html/2507.12412v3#A2.F6) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+Across the five datasets, CAPE generally predicts more accurately than competing methods at similar or lower acquisition cost.
 
 ## Citation
 
