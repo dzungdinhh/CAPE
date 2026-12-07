@@ -21,12 +21,19 @@ class ClinicalCurve(unittest.TestCase):
 
             def run(module, *args):
                 if module == "cape.train":
+                    opts = dict(zip(args[2::2], args[3::2]))
+                    seed = opts["--seed"]
+                    key = "--output" if args[0] == "predictor" else "--predictor"
+                    self.assertEqual(opts[key], root / f"run_{seed}" / "predictor.h5")
                     fits.append(args[0])
                     return
                 options = dict(zip(args[1::2], args[2::2]))
                 alpha = str(options["--alpha"])
                 seed = options["--embedding-seed"]
                 self.assertEqual(options["--seed"], seed)
+                self.assertEqual(
+                    options["--predictor"], root / f"run_{seed}" / "predictor.h5"
+                )
 
                 policies.append((alpha, seed))
                 destination = (
@@ -50,10 +57,12 @@ class ClinicalCurve(unittest.TestCase):
             ]
             with (
                 patch("sys.argv", argv),
-                patch.object(clinical, "run_module", side_effect=run),
+                patch.object(clinical.curve, "run_module", side_effect=run),
             ):
                 clinical.main()
-            self.assertEqual(fits, ["predictor"] + ["embedding"] * len(pairs))
+            self.assertEqual(
+                fits, ["predictor"] * len(seeds) + ["embedding"] * len(pairs)
+            )
             self.assertCountEqual(policies, pairs)
             with (root / "curve.csv").open() as handle:
                 rows = {row["alpha"]: row for row in csv.DictReader(handle)}
@@ -76,7 +85,7 @@ class ClinicalCurve(unittest.TestCase):
             for row in csv.DictReader(handle):
                 with self.subTest(dataset=row["dataset"]):
                     self.assertEqual(
-                        list(map(int, row["embedding_seeds"].split())), list(range(5))
+                        list(map(int, row["run_seeds"].split())), list(range(5))
                     )
 
 

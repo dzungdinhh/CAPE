@@ -41,7 +41,7 @@ python -m cape.synthetic
 python -m cape.curve
 ```
 
-The sweep fits a shared masked predictor and a separate embedding and plan cache for each α and run seed (0–4). It reports mean accuracy and realized acquisition cost with standard errors across the five seeds.
+Each of the five run seeds (0–4) trains its own masked predictor. Within a seed, all α values use that predictor, with a separate embedding and plan cache for each α. It reports mean accuracy and realized acquisition cost with standard errors across the five seeds.
 
 ## Data preparation and configuration
 
@@ -51,7 +51,7 @@ When adapting an experiment, update the dataset JSON in `configs/` so the class 
 
 ## Clinical experiments
 
-Contact the corresponding author for access to the clinical data. Each command runs five seeds per α and reports mean AUROC and realized acquisition cost with their standard errors.
+Contact the corresponding author for access to the clinical data. Each command pretrains one predictor per seed, runs all configured α values with that seed’s predictor, and reports mean AUROC and realized acquisition cost with their standard errors.
 
 ```bash
 python -m cape.clinical adni

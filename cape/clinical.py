@@ -3,16 +3,10 @@
 import argparse
 import csv
 import json
-import subprocess
-import sys
 from pathlib import Path
 from statistics import mean, stdev
 
-from .curve import validate_run_seeds
-
-
-def run_module(module, *args):
-    subprocess.run([sys.executable, "-m", module, *map(str, args)], check=True)
+from . import curve
 
 
 def main():
@@ -28,7 +22,11 @@ def main():
         "--output", type=Path, help="Private destination for this experiment"
     )
     parser.add_argument(
-        "--predictor", type=Path, help="Reuse a locally fitted predictor"
+        "--predictors",
+        "--predictor",
+        type=Path,
+        metavar="DIR",
+        help="Reuse DIR/run_<seed>/predictor.h5 for each seed",
     )
     args = parser.parse_args()
     task = args.dataset
@@ -43,32 +41,31 @@ def main():
         alphas = list(dict.fromkeys(args.alphas))
     with (config_dir / "clinical_runs.csv").open() as handle:
         row = next(row for row in csv.DictReader(handle) if row["dataset"] == task)
-    seeds = [int(seed) for seed in row["embedding_seeds"].split()]
-    validate_run_seeds(seeds)
+    seeds = [int(seed) for seed in row["run_seeds"].split()]
+    curve.validate_run_seeds(seeds)
 
-    predictor = args.predictor or output / "predictor.h5"
-    if args.predictor is None:
-        run_module(
-            "cape.train",
-            "predictor",
-            task,
-            "--data",
-            data,
-            "--seed",
-            2,
-            "--output",
-            predictor,
+    try:
+        predictors = curve.prepare_predictors(
+            task, data, output, seeds, args.predictors
         )
-    elif not predictor.is_file():
-        parser.error(f"Missing predictor: {predictor}")
+    except ValueError as error:
+        parser.error(str(error))
 
     summary = []
     for alpha in alphas:
         scores, costs = [], []
         for seed in seeds:
             embedding = output / "embeddings" / f"seed_{seed}" / f"{alpha}.h5"
-            inputs = [task, "--data", data, "--alpha", alpha, "--predictor", predictor]
-            run_module(
+            inputs = [
+                task,
+                "--data",
+                data,
+                "--alpha",
+                alpha,
+                "--predictor",
+                predictors[seed],
+            ]
+            curve.run_module(
                 "cape.train",
                 "embedding",
                 *inputs,
@@ -77,7 +74,7 @@ def main():
                 "--output",
                 embedding,
             )
-            run_module(
+            curve.run_module(
                 "cape.policy",
                 *inputs,
                 "--embedding",

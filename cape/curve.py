@@ -15,13 +15,45 @@ def validate_run_seeds(seeds):
         raise ValueError("A reported operating point requires five distinct run seeds")
 
 
+def run_module(module, *args):
+    subprocess.run([sys.executable, "-m", module, *map(str, args)], check=True)
+
+
+def prepare_predictors(dataset, data, output, seeds, pretrained=None, budget=()):
+    root = pretrained or output
+    paths = {seed: root / f"run_{seed}" / "predictor.h5" for seed in seeds}
+    if pretrained is not None:
+        for path in paths.values():
+            if not path.is_file():
+                raise ValueError(f"Missing seed-specific predictor: {path}")
+    else:
+        for seed, path in paths.items():
+            run_module(
+                "cape.train",
+                "predictor",
+                dataset,
+                "--data",
+                data,
+                "--seed",
+                seed,
+                "--output",
+                path,
+                *budget,
+            )
+    return paths
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seeds", type=int, nargs="+", default=list(range(5)))
     parser.add_argument("--alphas", type=float, nargs="+")
     parser.add_argument("--data", type=Path, default=Path("data/synthetic"))
     parser.add_argument(
-        "--predictor", type=Path, help="Reuse a locally trained masked predictor"
+        "--predictors",
+        "--predictor",
+        type=Path,
+        metavar="DIR",
+        help="Reuse DIR/run_<seed>/predictor.h5 for each seed",
     )
     parser.add_argument(
         "--plot", type=Path, help="Plot a previously aggregated curve CSV and exit"
@@ -38,7 +70,7 @@ def main():
         nargs="?",
         const=Path("checkpoints/synthetic"),
         metavar="DIR",
-        help="Build caches from local siamese_synthetic_<alpha>.h5 files in DIR",
+        help="Use DIR/run_<seed>/embeddings/<alpha>.h5 with the matching predictors",
     )
     args = parser.parse_args()
     if args.output is None:
@@ -59,14 +91,15 @@ def main():
     if len(set(alphas)) != len(alphas):
         parser.error("Repeated alpha in sweep")
     if args.fixed_embeddings:
-        if args.predictor is None:
-            args.predictor = args.fixed_embeddings / "predictor.h5"
-        for alpha in alphas:
-            embedding = args.fixed_embeddings / f"siamese_synthetic_{alpha}.h5"
-            if not embedding.is_file():
-                parser.error(f"Missing embedding {embedding}")
-    if args.predictor is not None and not args.predictor.is_file():
-        parser.error(f"Missing predictor {args.predictor}")
+        if args.predictors is None:
+            args.predictors = args.fixed_embeddings
+        for seed in args.seeds:
+            for alpha in alphas:
+                embedding = (
+                    args.fixed_embeddings / f"run_{seed}" / "embeddings" / f"{alpha}.h5"
+                )
+                if not embedding.is_file():
+                    parser.error(f"Missing embedding {embedding}")
     predictor_budget = (
         ["--limit", "1024", "--epochs", "8", "--masks", "8"] if args.quick else []
     )
@@ -74,32 +107,25 @@ def main():
         ["--limit", "256", "--epochs", "2", "--masks", "8"] if args.quick else []
     )
     policy_budget = ["--plans", "64"] if args.quick else []
-    if args.predictor is None:
-        args.predictor = args.output / "predictor.h5"
-        subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "cape.train",
-                "predictor",
-                "synthetic",
-                "--data",
-                str(args.data),
-                "--seed",
-                "2",
-                "--output",
-                str(args.predictor),
-                *predictor_budget,
-            ],
-            check=True,
+    try:
+        predictors = prepare_predictors(
+            "synthetic",
+            args.data,
+            args.output,
+            args.seeds,
+            args.predictors,
+            predictor_budget,
         )
+    except ValueError as error:
+        parser.error(str(error))
     rows = []
     for seed in args.seeds:
         for alpha in alphas:
             output = args.output / f"run_{seed}"
-            embedding_seed = 2 if args.fixed_embeddings else seed
             if args.fixed_embeddings:
-                embedding = args.fixed_embeddings / f"siamese_synthetic_{alpha}.h5"
+                embedding = (
+                    args.fixed_embeddings / f"run_{seed}" / "embeddings" / f"{alpha}.h5"
+                )
             else:
                 embedding = output / "embeddings" / f"{alpha}.h5"
                 subprocess.run(
@@ -118,7 +144,7 @@ def main():
                         "--output",
                         str(embedding),
                         "--predictor",
-                        str(args.predictor),
+                        str(predictors[seed]),
                         *embedding_budget,
                     ],
                     check=True,
@@ -136,11 +162,11 @@ def main():
                     "--alpha",
                     str(alpha),
                     "--predictor",
-                    str(args.predictor),
+                    str(predictors[seed]),
                     "--embedding",
                     str(embedding),
                     "--embedding-seed",
-                    str(embedding_seed),
+                    str(seed),
                     "--output",
                     str(output),
                     *policy_budget,
@@ -148,11 +174,7 @@ def main():
                 check=True,
             )
             result = (
-                output
-                / "synthetic"
-                / f"embedding_{embedding_seed}"
-                / f"seed_{seed}"
-                / str(alpha)
+                output / "synthetic" / f"embedding_{seed}" / f"seed_{seed}" / str(alpha)
             )
             rows.append(json.loads((result / "metrics.json").read_text()))
     write_summary(rows, args.output / "curve.csv")
