@@ -47,7 +47,7 @@ Each of the five run seeds (0–4) trains its own masked predictor. Within a see
 
 For clinical data, use the prepared training, validation, and test splits, or create them locally from authorized harmonized inputs with `python -m cape.prepare`. [Preparation commands](DATA.md)
 
-When adapting an experiment, update the dataset JSON in `configs/` so the class count and acquisition costs match your data. List costs in feature order. Set the cost weights (α) in the dataset JSON and the five clinical run seeds in `configs/clinical_runs.csv`. CAPE searches for the initial measurements for each α and seed using training and validation data.
+When adapting an experiment, update the dataset JSON in `configs/` so the class count and acquisition costs match your data. List costs in feature order. Set the cost weights (α) in the dataset JSON and the five clinical run seeds in `configs/clinical_runs.csv`. Lower α generally leads CAPE to acquire more features, while higher α leads it to acquire fewer. CAPE searches for the initial measurements for each α and seed using training and validation data.
 
 ## Clinical experiments
 
